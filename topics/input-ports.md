@@ -30,7 +30,7 @@ INPUT_PORTS_START( mysys )
 INPUT_PORTS_END
 ```
 
-The block goes in the INPUT column of the system macro (I-4), or a device returns it from `ioport_constructor device_input_ports() const override` as `INPUT_PORTS_NAME(mydev)`. `IPT_OUTPUT` bits with `PORT_WRITE_LINE_MEMBER` / `PORT_WRITE_LINE_DEVICE_MEMBER` route a CPU port's output callback to a device line (`src/mame/casio/ctk2000.cpp`). The core reads every port once per frame (`ioport_manager::frame_update`), so a custom or read-line function must change nothing. Vas Crabb's revert `571f3d4b723` (2026-05-15) says "If a custom input member has side effects, it's broken. Use a read callback of some kind… instead." That is stricter than C-1, which allows a side effect guarded by `side_effects_disabled()`. `INPUT_CHANGED_MEMBER` handlers are input events, not reads, so they may change state.
+The block goes in the INPUT column of the system macro (I-4), or a device returns it from `ioport_constructor device_input_ports() const override` as `INPUT_PORTS_NAME(mydev)`. `IPT_OUTPUT` bits with `PORT_WRITE_LINE_MEMBER` / `PORT_WRITE_LINE_DEVICE_MEMBER` route a CPU port's output callback to a device line (`src/mame/casio/ctk2000.cpp`); a write handler that only fans bits out to device lines calls those devices directly instead of `ioport("OUT")->write(data, 0xff)` (D-7: "Don't do unnecessary indirection through I/O port"). The core reads every port once per frame (`ioport_manager::frame_update`), so a custom or read-line function must change nothing. Vas Crabb's revert `571f3d4b723` (2026-05-15) says "If a custom input member has side effects, it's broken. Use a read callback of some kind… instead." That is stricter than C-1, which allows a side effect guarded by `side_effects_disabled()`. `INPUT_CHANGED_MEMBER` handlers are input events, not reads, so they may change state.
 
 **Legacy forms**: `PORT_CUSTOM_MEMBER(cls, fn)`, `PORT_READ_LINE_DEVICE_MEMBER("tag", cls, fn)`, `PORT_CHANGED_MEMBER(DEVICE_SELF, cls, fn, 0)`, `PORT_CROSSHAIR_MAPPER(fn)`. These took separate class and member arguments, and they stopped compiling at `5f4e3730d9d` (2024-10-18, Vas Crabb, 927 files). `CUSTOM_INPUT_MEMBER(fn)`/`DECLARE_CUSTOM_INPUT_MEMBER(fn)` became a plain `ioport_value fn()` in `dc26fcd1bb2` (2024-09-16). `PORT_VBLANK("screen")`/`PORT_HBLANK` were removed in `076147c601a` (2024-12-04) and are spelled out as above.
 **Since**: `5f4e3730d9d` (2024-10-18)
@@ -54,7 +54,7 @@ The block goes in the INPUT column of the system macro (I-4), or a device return
 
 I-1 covers which type to choose. This rule only tracks the types that changed. Several doors share `IPT_DOOR` and are told apart by `PORT_NAME("Main door")`, `PORT_NAME("Cashbox door")` and so on (`src/mame/acorn/aristmk5.cpp`).
 
-**Legacy forms**: `IPT_TILT1`…`IPT_TILT4` became `IPT_TILT`, and `IPT_GAMBLE_DOOR`/`IPT_INTERLOCK` became `IPT_DOOR`, in `879bcb8b8cb` (2026-02-03, hap, 54 files). `IPT_GAMBLE_SERVICE` became `IPT_SERVICE1` in `237d736a310` (2026-03-22). `PORT_OPTIONAL` was removed in `20a61a456e9` (2025-09-22) as "poorly defined". `PORT_ROTATED` was removed in `bd303b15dcf` (2025-09-25). `PORT_RESET` on relative analog fields is `[[deprecated("… manage counter state explicitly")]]` (`c378ea08709`, 2021-11-25) and is still used in `src/devices/bus/coleco/controller/sac.cpp`.
+**Legacy forms**: `IPT_TILT1`…`IPT_TILT4` became `IPT_TILT`, and `IPT_GAMBLE_DOOR`/`IPT_INTERLOCK` became `IPT_DOOR`, in `879bcb8b8cb` (2026-02-03, hap, 54 files). `IPT_GAMBLE_SERVICE` became `IPT_SERVICE1` in `237d736a310` (2026-03-22). `PORT_OPTIONAL` was removed in `20a61a456e9` (2025-09-22) as "poorly defined". `PORT_ROTATED` was removed in `bd303b15dcf` (2025-09-25). `PORT_RESET` on relative analog fields is `[[deprecated("… manage counter state explicitly")]]` (`c378ea08709`, 2021-11-25) and still used in 13 files (`bus/sat_ctrl/mouse.cpp`, `sega/zaxxon.cpp`, …); `9d4c530a4d3` (2026-11-01, Ryan Holtz, `taito/cyclemb.cpp`) shows the conversion — keep the last reading in a saved member and compute the delta yourself.
 **Since**: `879bcb8b8cb` (2026-02-03)
 **Evidence**: [T1] `src/emu/inpttype.h` (no `IPT_TILT1`, `IPT_GAMBLE_DOOR`, `IPT_INTERLOCK` or `IPT_GAMBLE_SERVICE`); [T1] `src/emu/ioport.h` `field_set_analog_reset` `[[deprecated]]`; [T1] `src/emu/validity.cpp` rejects `IPT_INVALID` ("use IPT_OTHER instead") and UI types in drivers; [T2] mame-review I-1
 **Key symbols**: `IPT_TILT`, `IPT_DOOR`, `IPT_SERVICE1`, `IPT_GAMBLE_KEYIN`, `IPT_GAMBLE_BOOK`, `IPT_CUSTOM`, `IPT_OUTPUT`, `PORT_TOGGLE`, `PORT_IMPULSE`, `PORT_RESET`
@@ -124,7 +124,7 @@ void mysys_state::io_map(address_map &map)
 u8 mysys_state::keys_r()
 {
 	u8 data = 0xff;
-	for (unsigned i = 0; i < m_keys.size(); i++)
+	for (u32 i = 0; i < m_keys.size(); i++)
 		if (!BIT(m_kbd_select, i))     // every selected row, not just the first
 			data &= m_keys[i]->read();
 	return data;

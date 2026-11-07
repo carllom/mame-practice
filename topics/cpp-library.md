@@ -46,7 +46,7 @@ double const u = std::cos(DEGREE_TO_RADIAN<double>(s_phase[i] + m_tint));   // i
 
 `DEGREE_TO_RADIAN` and `RADIAN_TO_DEGREE` deduce `T` from the argument and use `std::numbers::pi_v<T>`, so an integer argument needs `<double>`. `double` code uses plain `std::numbers::pi`. `std::numbers` has no 1/√2 constant; write `std::numbers::sqrt2 / 2`. For other same-size type punning, use `std::bit_cast`. `corefloat.h` also provides `fpmod1` and `fmaprange`.
 
-**Legacy forms**: `M_PI`, `M_SQRT2` and other `M_*` macros. They aren't standard C++, and `emucore.h` no longer defines a fallback. Also a local `#define PI 3.14159…`, `union { float f; u32 u; }` punning, and `*(float *)&x`. `u2f`/`f2u`/`DEGREE_TO_RADIAN` keep their names but used to come from `emu.h`; they now need `corefloat.h`.
+**Legacy forms**: `M_PI`, `M_SQRT2` and other `M_*` macros. They aren't standard C++, and `emucore.h` no longer defines a fallback. Also a local `#define PI 3.14159…`, `union { float f; u32 u; }` punning, and `*(float *)&x`. Unqualified `abs()` on an `int64_t` or a `float` broke the Clang 23.1.4 Windows build; write `std::abs` (`ce4601165dc`, 2026-11-04, fixed `atastorage.cpp` and `src/emu/audio_effects/eq.cpp`). `u2f`/`f2u`/`DEGREE_TO_RADIAN` keep their names but used to come from `emu.h`; they now need `corefloat.h`.
 **Since**: `bdf56c6ae80` (2026-05-29, AJR); `afd3f3da405` (2026-05-31, AJR) created `corefloat.h`; `f624932c2be` (2026-06-28) added `fpmod1` and `fmaprange`
 **Evidence**: [T1] `src/lib/util/corefloat.h`: `constexpr` `u2f`…`d2u` on `std::bit_cast`; [T3] `bdf56c6ae80` replaced `M_PI` across `src/emu` and `src/devices`; [T2] mame-review T-4; [T5] files added in the last year: no `M_PI`; all 5 that use `std::numbers` include `<numbers>`
 **Key symbols**: `u2f`, `f2u`, `u2d`, `d2u`, `DEGREE_TO_RADIAN`, `RADIAN_TO_DEGREE`, `fpmod1`, `fmaprange`
@@ -81,15 +81,15 @@ class mychip_device : public device_t
 public:
 	void set_id_page(int state) requires HasIdPage;   // only exists when HasIdPage
 private:
-	static constexpr unsigned FIFO_DEPTH = 16;      // not enum { FIFO_DEPTH = 16 };
+	static constexpr u32 FIFO_DEPTH = 16;           // not enum { FIFO_DEPTH = 16 };
 };
 ```
 
-An `enable_if` overload pair becomes two overloads with `requires X` and `requires (!X)` (`eeprom28.h` `storage_offset`); `std::enable_if` stays only for partial specialisation. C++20 deprecates arithmetic and comparison between two different enum types, or between an enum and a floating-point value. It also deprecates `++`, `--` and compound assignment on a `volatile`. These are warnings, which C-6 makes blocking. Make enum arithmetic explicit with `underlying_value(e)` (`std::to_underlying` is C++23 and unavailable). A `u8"…"` literal is `char8_t const *`; hold it in `auto` or `std::array`. `util::string_format` and friends accept it.
+An `enable_if` overload pair becomes two overloads with `requires X` and `requires (!X)` (`eeprom28.h` `storage_offset`); `std::enable_if` stays only for partial specialisation. C++20 deprecates arithmetic and comparison between two different enum types, or between an enum and a floating-point value. It also deprecates `++`, `--` and compound assignment on a `volatile`. These are warnings, which C-6 makes blocking. Make enum arithmetic explicit with `underlying_value(e)` (`std::to_underlying` is C++23 and unavailable). A `u8"…"` literal is `char8_t const *`; hold it in `auto` or `std::array`. `util::string_format` and friends accept it. Constants and non-type template parameters name their width — `static constexpr u32`, `template <u32 N>` — never plain `unsigned` (T-8, added in mame-review 1.1.1; D-8's `fn<N>` example changed to match).
 
 **Legacy forms**: `std::enable_if_t<…>` return types or defaulted template parameters (35 lines left in `src/devices` and `src/mame`); in-class `enum { FILTER_LENGTH = 64 };`; anonymous enums that mix bit numbers and masks and are used in arithmetic; `const char *s = u8"…"`.
 **Since**: `b55ba81d2a4` (2026-03-29) and `b946df69fcc` (2026-05-29), both Vas Crabb
-**Evidence**: [T3] `b946df69fcc` "Replaced most uses of enable_if with requires clauses… enable_if is still used for partial specialisation"; [T3] `b55ba81d2a4` converted `spkrdev.h`/`lc7535.h` enums to `static constexpr` and separated enum-enum and enum-float arithmetic; [T1] `src/lib/util/strformat.h` `launder_string` for `char8_t`; [T2] mame-review T-4, C-6; [T5] no `enable_if` in files added in the last year; `machine/eeprom28.h` (tidied by Vas Crabb, `d01a9db4135`) uses member `requires`
+**Evidence**: [T3] `b946df69fcc` "Replaced most uses of enable_if with requires clauses… enable_if is still used for partial specialisation"; [T3] `b55ba81d2a4` converted `spkrdev.h`/`lc7535.h` enums to `static constexpr` and separated enum-enum and enum-float arithmetic; [T1] `src/lib/util/strformat.h` `launder_string` for `char8_t`; [T2] mame-review T-4, T-8, C-6; [T5] no `enable_if` in files added in the last year; `machine/eeprom28.h` (tidied by Vas Crabb, `d01a9db4135`) uses member `requires`
 **Key symbols**: `underlying_value`, `enum_value`
 
 ### Headers emu.h no longer provides

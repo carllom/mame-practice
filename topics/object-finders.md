@@ -107,7 +107,7 @@ output_finder<> m_led_run;       // m_led_run(*this, "led_run")
 
 void mysys_state::lamps_w(offs_t offset, u8 data)
 {
-	for (unsigned i = 0; i < 8; i++)
+	for (u32 i = 0; i < 8; i++)
 		m_lamps[offset & 3][i] = BIT(data, i);
 }
 ```

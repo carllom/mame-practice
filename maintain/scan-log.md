@@ -666,3 +666,114 @@ ab1d1b5616e noise - DRC retry_access pointer
 f11e04e317d deprecates inbox driver_start/driver_reset removed; state_add takes any string type
 8089ec90d35 migration inbox state_add(..., string_format(...)) without .c_str() across CPU cores
 ab1bc044b6d noise - 3rdparty AES
+
+## master ab1bc044b6d..d87b05623fb (2026-11-07)
+
+ee22203c8d0 noise - s8000 bug fixes
+818f321beba noise - new IEC drive and layout
+87fb18d0153 migration save-states flags::NOT_WORKING added to 21 devices
+71b1351cdd3 noise - 40105 save-state fix
+2f0201f77a2 noise - avr8 IRQ internals
+38ec77b1e0d noise - Prose 2000, upd7720 core
+7804dd1c932 noise - missing save_item added in 23 files, existing practice
+cd106df56c7 noise - file move
+1ddcb581da6 new screens rectangle helpers (containsx, overlaps, inset), ordering operators removed, accessor pass over 269 files
+42ab0ce13aa noise - bbc scaled visarea fix
+a0edb952fb4 noise - mid-range PIC ROM region layout, one CPU family
+1405b3a73d6 noise - e132xs SETADR fix
+1ddefd04f53 noise - emuopts: software parts on slot-default images
+58f90f43e7d noise - nec core fixes
+f87d1dc1dfe noise - missing standard headers
+b99614c513a noise - scsp MIDI
+cefe0536547 noise - debugger exit crash
+5099282bfb0 noise - emuopts nested slot defaults
+9c56c134fc5 migration - pc532 debugger reads return the value (C-1), functions marked cold; existing practice
+7ffae3686de noise - SuperCPU device and layout
+c51cea1d897 noise - RAMLink device and layout
+c80d0854839 noise - z80scc fixes
+28f780ab948 noise - wd1000 fixes
+7b52599a105 noise - qs1000 improvements
+04d45091693 noise - tatsumi video
+8fc4f43ab8e noise - Roland effects, XTAL addition
+1fbc53e84cc migration timers v1050: config.set_perfect_quantum replaced by synchronize + perfect_quantum burst
+2f9cdbc7bd4 noise - Amiga clock port cards
+bcb82ffcd68 migration interrupts-devcb,address-maps osborne1/zorba vectors via ack callback; ddenlovr umask before handler (Vas Crabb)
+eb947cba9b9 noise - tlcs900 updates
+60dbfc6f256 noise - gaelco3d texture filter
+267bb9df99d deprecates interrupts-devcb set_input_line_vector removed
+7c4eba7f92f noise - corefile.h header trims; emucore.h still provides strformat.h
+2f43b05db55 noise - mn1880 fixes
+f13df108259 noise - ET-3400A, slot card
+889ba6e9a0f noise - Axell AG-1
+7af2b8cc805 migration inbox econet e01 converted to nscsi
+6d9a1b30050 noise - debugger run-to-next-CPU
+5788a909036 noise - poly.h work queue internals
+67f17d11895 noise - dirtc leap-year fix
+6901b04d1d4 noise - meadwttl
+fa04e8bab74 noise - b16 graphics
+c91d2b989bb noise - galpani2 protection
+cb6e1ef3396 noise - NWB-512 framebuffer
+8cbf055b658 deprecates interrupts-devcb set_input_line_and_vector removed; 66 files converted to assert + ack-callback clear
+9c0fdc8c2f3 deprecates interrupts-devcb stored/current vector removed from device_input; default vector from execute_default_irq_vector
+ef441b79f63 noise - galivan redump
+e08958a06f8 noise - tr175 deskeletonize
+59074c50085 migration interrupts-devcb Vas Crabb: latch vector at assert, don't derive it from vpos() in the ack callback
+805872d3fd1 noise - bgfx Metal
+6df80b69e1e migration inbox BeBox/Model 3 to current PCI; ncr53c810 on NSCSI
+6cd1ec56782 new save-states save_manager::register_preload for threaded helpers (poly_manager)
+4f583c869d6 noise - gt64xxx fixes
+225d2ce772c noise - powerpc accessors at reset
+5cf9567feaa new inbox UML state owns the DRC cache; drccache alloc templates
+3b6f9ee255b new inbox set_vtlb_saved(false); ARM DRC
+8a506f7d44d noise - comment fix
+6272d014011 docs inbox floppy.rst: track events MG_F/N/D/E, identify() returns FIFID_* flags
+9d4c530a4d3 migration input-ports cyclemb: PORT_RESET replaced by explicit delta tracking
+0ae770fc3b7 noise - hd63450 fixes
+46d133660a6 noise - pxa255 LCD timing
+62742d6753e noise - MPS-1230 printer
+da991d92958 migration inbox v1050 converted to nscsi
+938df4c2bfd migration inbox FM Towns SCSI converted to nscsi
+d4ea83f8eae deprecates inbox legacy bus/scsi, legscsi, scsihle, t10sbc removed
+ab4d8d40e58 noise - emumem dispatch sub-entry fix, h8 DMA
+cabb909b380 deprecates inbox legacy PCI (bus/lpci, machine/lpci) removed
+89e4705327a noise - coco light gun
+ce4601165dc migration cpp-library unqualified abs → std::abs for Clang 23 on Windows
+64eae1fee6e noise - new clone
+696e5768951 migration inbox calchase on the real PCI chipset
+58ddb06dfab noise - s3c24xx refactor
+034db06a61d noise - diserial parity fix
+ce12c0474a7 migration inbox K033906 as pci_host_device
+cd883a1be2f noise - PC-FX CD drive
+6b4b34b947c noise - PrimeTime III sound, XTAL change
+
+## mame-review 442b673..9a097a9 (1.0 → 1.1.2, 2026-11-07)
+
+mame-review C-2 changed save-states
+mame-review C-5 changed -
+mame-review C-7 changed inbox
+mame-review D-3 changed -
+mame-review D-5 changed -
+mame-review D-6 changed address-maps
+mame-review D-7 changed interrupts-devcb,input-ports
+mame-review D-8 changed cpp-library
+mame-review D-9 changed -
+mame-review D-12 changed screens
+mame-review D-14 added inbox
+mame-review F-5 changed -
+mame-review N-1 changed -
+mame-review I-1 changed -
+mame-review O-1 changed -
+mame-review T-3 changed screens
+mame-review T-4 changed -
+mame-review T-5 changed -
+mame-review T-7 changed -
+mame-review T-8 added cpp-library,interrupts-devcb,address-maps,input-ports,object-finders,save-states
+mame-review L-3 changed -
+mame-review L-5 changed -
+mame-review X-1 changed -
+mame-review X-2 changed -
+mame-review X-3 changed -
+
+## Inbox promotion (2026-11-07)
+
+inbox → scsi, pci  legacy SCSI/PCI retirement entry promoted on request; drafted as one buses topic, split at 175 lines

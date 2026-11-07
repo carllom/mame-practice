@@ -17,12 +17,13 @@ Findings with no topic yet. Each: one line of practice, evidence (tier + hash), 
 - **Layouts** (data files): elements/groups must precede use, views no longer processed last (`0480c0384e2`); `align="3"` stretches text (`42e4078725d`); text uses the artwork font, leave room for wide fonts (`3b565c05d0f`). [T2] `layout_files.rst`.
 - **DRC/UML**: `uml_instructions.rst` is now a full reference (2025-09..2026-02); `UML_BFXU/BFXS/DBFXU/DBFXS` (`8a74b97658c`) replace shift+mask; `UML_CALLHc(block, cond, handle)` order; no HASH in invariant blocks. → CPU-core topic
 
-- **Floppy controllers**: `write_start`/`write_flux_change`/`write_flush`/`write_end` replace `write_flux(...)` (`c690a9ed43f`, 38 controllers; `floppy.rst`).
+- **Floppy controllers**: `write_start`/`write_flux_change`/`write_flush`/`write_end` replace `write_flux(...)` (`c690a9ed43f`, 38 controllers; `floppy.rst`). Track data is now events, not cells: `MG_F` flux change, `MG_N`/`MG_D` zone starts, `MG_E` inclusive end, zones split at the 200,000,000 wrap; format `identify()` returns `FIFID_SIGN|SIZE|STRUCT|HINT` flags, not a 0–100 score (`6272d014011`, `floppy.rst`, T2).
 - **Layouts**: `<reel>` components removed (`e509909bd59`); reels are elements with `yscroll`/`xscroll` (`e28f04501d7`, 348 files).
 - **CPU cores**: `state_add(index, string_format(...), data)` without `.c_str()` (`8089ec90d35`); UML `CALLC` takes a single `T *`/`T &` (`1f7fa43c3d2`).
 
 - **System flags**: `MACHINE_IS_SKELETON[_MECHANICAL]` removed (`7a755b7d73f`) — write `MACHINE_NO_SOUND | MACHINE_NOT_WORKING`; `MACHINE_CLICKABLE_ARTWORK` removed (`4980f881393`) — pointers follow the layout, `<view showpointers>` overrides.
 - **CPU cores** (more): `execute_input_lines()`/`execute_burn()` overrides removed (`b8889905639`, `608499617a3`); `debugger_wait_hook()` in wait-type instructions (`b1181f86023`); interruptible cores override `cpu_is_interruptible()` and check `access_to_be_redone()` (`cpu_device.rst` §3).
+- **CPU cores — DRC** (2026-10/11): the UML state object constructs and owns the `drc_cache`, which is no longer reachable outside code generation, and `drccache.h` gained allocation templates (`5cf9567feaa`, Vas Crabb, T3); every `uml::mem()` operand points into cache-allocated state (`m_core = m_cache.alloc_near<internal_state>()`), never at a device member — x64 encodes it as `[rbp+disp32]` (new mame-review D-14, Blocking; source `af981363a23`). `device_vtlb_interface::set_vtlb_saved(false)` keeps a translation-cache-only TLB out of save states and flushes it after load (`3b6f9ee255b`, R. Belmont, T3 — `divtlb.h`).
 - **Palette/gfx helpers**: formats `GRBx_444`, `xBGR_333_nibble`; `palette_device::read32_ext/write32_ext`; `GFXDECODE_DEVICE_REVERSEBITS`. → video topic
 - **ROM definitions** (more): `ROM_COPY` source tags resolve relative to the device owning the `ROM_START` (`f16cd0249f1`).
 - **Device-specific interfaces**: RTCs implement `rtc_clock_updated(...)`/`rtc_battery_backed()`, `set_current_time` is no longer virtual (`d66d88b1ab0`); network devices keep their own MAC and filter addresses, `set_promisc`/`get_mac` removed (`d98993d7ff9`, `9058810fe26`); `pcat_base_state` constructor `[[deprecated]]` — build PCs from chipset devices (`e4f44632c7a`).
@@ -30,11 +31,10 @@ Findings with no topic yet. Each: one line of practice, evidence (tier + hash), 
 - Since-hash for mame-review D-2: mass `ATTR_COLD` migration `48933ef893c` (2024-09-26, ~2975 files).
 
 - `set_ioport("TAG")` with a string in machine config (35 new files) — fine only under D-1's configuration-time exception; a finder is preferred. → object-finders / interrupts-devcb
-- `IPT_OUTPUT` + `PORT_WRITE_LINE_*MEMBER` routes a CPU port output to a device line (`casio/ctk2000.cpp`). → interrupts-devcb
 - `DEVICE_INPUT_DEFAULTS_*` / `set_option_device_input_defaults` (slot input defaults) uncovered. → slots topic
 - Coinage order: `validity.cpp` `validate_dip_settings` seems to flag descending coinage, yet master has descending lists (`btime.cpp`, `video21.cpp`) and CI runs `-validate` — unresolved; input-ports leaves order to mame-review I-2.
 
-- Image devices: `diimage.h` marks `fread`/`fwrite`/`fseek`/`length` wrappers for removal — use `util::read`/`read_at` on `image_core_file()` (`cpc_rom.cpp`, `ql/rom.cpp` already do). → image-devices topic
+- Image devices: `diimage.h` marks `fread`/`fwrite`/`fseek`/`length` wrappers for removal — use `util::read`/`read_at` on `image_core_file()` (`cpc_rom.cpp`, `ql/rom.cpp` already do). Load errors: `INVALIDIMAGE` for malformed content, `INVALIDLENGTH` for a wrong size, `UNSUPPORTED` for a valid image the device can't use, `BADSOFTWARE` only for an inconsistent software-list item (mame-review C-7, 1.1). → image-devices topic
 - mame-review T-6 recommends `std::ranges` algorithms; the runtime floor (libc++ 11) may lack many. Unverified. → rb6502/mame-ai-tips if confirmed
 
 - **Video — tilemaps, gfx, palette** (remaining after screens): `gfx_element::decode_all()` (`9119c7237a9`), tilemap blitter callback, `enable_highlights`, `DRAWMODE_SHADOW_PRI`, palette formats `GRBx_444`/`xBGR_333_nibble`, `read32_ext`. → tilemaps/gfx topic
@@ -52,6 +52,8 @@ Findings with no topic yet. Each: one line of practice, evidence (tier + hash), 
 - A device with `device_execute_interface` that registers no save state is fatal at start unless it returns `flags::SAVE_UNSUPPORTED` (`src/emu/device.cpp` `device_t::start`; why `mipsx`, `ti990_10` carry the flag). → CPU-core topic
 - Helper objects that aren't devices or mixins (`mpeg_demux.cpp`, `mpeg_video.cpp`) register through a `device_t &` with explicit prefixed names plus an index. → save-states, if it recurs
 - `memory.rst` §4.4.5 shows `.cselect(16/32/64)`; the method is `cswidth()`.
+- `nscsi.rst` § Plugging in a SCSI bus still shows `SLOT_INTERFACE_START`/`MCFG_NSCSI_ADD` with the controller as an `_INTERNAL` connector option; since the 2026-03 de-slotting that form doesn't compile for controller chips — document `NSCSI_CONNECTOR` + `set_external_device`. → mamedev docs fix
+- `v1050.cpp` `machine_start` finds its S1410 with `dynamic_cast<nscsi_s1410_device *>(subdevice(SASIBUS_TAG ":0:s1410"))` to set seek timing — a tag lookup that silently does nothing when the user picks another drive; a connector `.machine_config` lambda would configure it.
 - `casio/ctk2000.cpp` `lcd_r()` calls `hd44780_device::db_r()` from `PORT_CUSTOM_MEMBER` — check `db_r` for side effects (571f3d4b723: custom inputs with side effects are broken).
 - `bus/msx/ctrl/dual_joyport.cpp` includes `input.h` without using it (L-3).
 - `src/mame/williams/midtview.ipp` uses `SCREEN(config, "debugscreen", SCREEN_TYPE_RASTER)` under `#if DEBUG_MIDTUNIT_BLITTER` — fails to compile when enabled.

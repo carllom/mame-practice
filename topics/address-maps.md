@@ -26,11 +26,11 @@ void mysys_state::main_map(address_map &map)
 void mysys_state::control_w(offs_t offset, u16 data, u16 mem_mask) { COMBINE_DATA(&m_control); }
 ```
 
-Handler forms run from `(space, offset, mem_mask)` down to `()`/`(data)`; none is `(data, mem_mask)`, so a write that honours `mem_mask` (C-5) keeps `offset`. Lambdas (`lr8`…`lr64`, `lw…`, `lrw…(r, "r_name", w, "w_name")`) accept the same forms, named by `NAME(…)` or a trailing string.
+Handler forms run from `(space, offset, mem_mask)` down to `()`/`(data)`; none is `(data, mem_mask)`, so a write that honours `mem_mask` (C-5) keeps `offset`. Lambdas (`lr8`…`lr64`, `lw…`, `lrw…(r, "r_name", w, "w_name")`) accept the same forms, named by `NAME(…)` or a trailing string. A 16-bit handler whose whole body sits under one `if (ACCESSING_BITS_0_7)` is an 8-bit handler mapped with `.umask16(0x00ff)` (D-6, since mame-review 1.1); keep `mem_mask` only when the handler latches the whole word or treats the lanes differently.
 
-**Legacy forms**: `ADDRESS_MAP_START`/`AM_RANGE(…) AM_READWRITE(…)`; `READ8_MEMBER(x)`/`DECLARE_WRITE16_MEMBER(x)` with implicit `space, offset, mem_mask`; name-first `.lr8("name", [this](…) {…})`; `.rw(…).umask16(0x00ff)` (addressing after the handler); `umask32(0xff)` (replicated to `0x00ff'00ff`); `u32 offset` parameters.
+**Legacy forms**: `ADDRESS_MAP_START`/`AM_RANGE(…) AM_READWRITE(…)`; `READ8_MEMBER(x)`/`DECLARE_WRITE16_MEMBER(x)` with implicit `space, offset, mem_mask`; name-first `.lr8("name", [this](…) {…})`; `.rw(…).umask16(0x00ff)` (addressing after the handler); `umask32(0xff)` (replicated to `0x00ff'00ff`); `u32 offset` parameters; `void eeprom_w(offs_t offset, u16 data, u16 mem_mask) { if (ACCESSING_BITS_0_7) … }`.
 **Since**: member-function maps `c5219643162` (2018-02-01); `AM_` macros removed `9ac8320ccce` (2018-04-21); narrow forms `639c9b85fc2` (2018-08-02); `READ8_MEMBER` retired `57cf17dc52b` (2020-06-18); lambda name last `f81fbdb8d43` (2019-10-26)
-**Evidence**: [T1] `src/emu/emumem.h` — `read8_delegate` … `write64smo_delegate` define the forms; [T1] `src/emu/addrmap.h` — `lr8(T &&read, const char *name)`; [T2] `memory.rst` §4.3.1, §4.3.3, §4.4.4 (narrow umask replicates); §4.4.5 shows `.cselect(…)` but the method is `cswidth`; [T2] mame-review D-6, C-5; [T5] new files write umask full width 178:28 and put addressing first about 2:1 (303:154 entries; `src/mame/akai/s3000.cpp` appends it); deviation: only 75 of 643 read lambdas declare `-> uNN`, which D-6 asks for
+**Evidence**: [T1] `src/emu/emumem.h` — `read8_delegate` … `write64smo_delegate` define the forms; [T1] `src/emu/addrmap.h` — `lr8(T &&read, const char *name)`; [T2] `memory.rst` §4.3.1, §4.3.3, §4.4.4 (narrow umask replicates); §4.4.5 shows `.cselect(…)` but the method is `cswidth`; [T2] mame-review D-6, C-5; [T5] new files write umask full width 178:28 and put addressing first about 2:1 (303:154 entries; `src/mame/akai/s3000.cpp` appends it); [T3] `bcb82ffcd68` (Vas Crabb) moved `.umask16(0x00ff)` before the handler throughout `dynax/ddenlovr.cpp` ("Keep all the addressing stuff together"); deviation: only 75 of 643 read lambdas declare `-> uNN`, which D-6 asks for
 **Key symbols**: `umask16`, `umask32`, `umask64`, `cswidth`, `mirror`, `COMBINE_DATA`, `lr8`, `lw8`, `lrw8`, `read8smo_delegate`
 
 ### Switch mappings with `memory_view`
@@ -104,11 +104,11 @@ void mysys_state::machine_start()
 ```cpp
 void external_write(offs_t address, u32 data);                 // a bus address: offs_t
 LOGMASKED(LOG_BUS, "%s: read %08x\n", machine().describe_context(), offset);   // type-safe, not printf
-auto const idx = bitswap<4>(unsigned(offset), 8, 5, 2, 1);     // narrow explicitly
+auto const idx = bitswap<4>(u32(offset), 8, 5, 2, 1);          // narrow explicitly (u32, not unsigned: T-8)
 if (a == std::clamp<offs_t>(a, 0xf0'0000, 0xf0'0fff))
 ```
 
-`offs_t` is still `u32` on master; `5446223573f` began the move to 64 bits (PR #15295, open). What breaks: `printf`/`sscanf("%x", &addr)` varargs, brace-init narrowing (`unsigned i{offset}`), `std::min`/`std::clamp` mixing `offs_t` with `u32`. Lengths and counts get fixed widths (`u32 length`), not `offs_t`.
+`offs_t` is still `u32` on master; `5446223573f` began the move to 64 bits (PR #15295, open). What breaks: `printf`/`sscanf("%x", &addr)` varargs, brace-init narrowing (`u32 i{offset}`), `std::min`/`std::clamp` mixing `offs_t` with `u32`. Lengths and counts get fixed widths (`u32 length`), not `offs_t`.
 
 **Legacy forms**: `uint32_t address` for bus addresses; `printf("%08x", m_maincpu->pc())`; `verboselog(…)` built on `vsprintf`.
 **Since**: `5446223573f` (2026-07-21) — after mame-review's snapshot, which doesn't mention it

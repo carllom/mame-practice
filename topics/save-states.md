@@ -7,7 +7,7 @@ Registering device and driver state with the save system, rebuilding derived sta
 - Register everything in `device_start`/`machine_start` with `save_item(NAME(m_x))` — one call covers a scalar, a C array, a 2-D array, a `std::array` or an `attotime`.
 - Arrays of structs: one `save_item(STRUCT_MEMBER(m_arr, field))` per field, no index loops.
 - Saved enums: `enum class x : u8`, plus `ALLOW_SAVE_TYPE(cls::x);` at file scope in the .cpp.
-- Rebuild derived state (pointers, caches, dynamic mappings) in a `device_post_load()` override, not `register_postload`.
+- Rebuild derived state (pointers, caches, dynamic mappings) in a `device_post_load()` override, not `register_postload`; never re-drive outputs from it.
 - A device that can't save yet returns `flags::SAVE_UNSUPPORTED` from `emulation_flags()`; systems using it lose `MACHINE_SUPPORTS_SAVE`.
 
 ## Rules
@@ -63,7 +63,7 @@ ALLOW_SAVE_TYPE(mydev_device::phase);
 **Do**
 
 ```cpp
-static constexpr unsigned FIFO_SIZE = 4096;
+static constexpr u32 FIFO_SIZE = 4096;
 std::unique_ptr<u16 []> m_fifo;
 bitmap_rgb32 m_page;    // the printed page is emulated state
 
@@ -93,12 +93,12 @@ void mydev_device::device_post_load()
 }
 ```
 
-Already saved without registration: `emu_timer`s (state is saved, so allocate them in start), memory banks (current entry), memory views (selected slot, refreshed after load), memory shares and `.ram()` map entries, `output_finder` values, the device clock, a CPU's own registers and the execute state, screen timing, palettes, and every child device. Not saved: memory regions, handlers installed at run time, and pointers. Declare the override `virtual void device_post_load() override ATTR_COLD;`; a derived class calls its base (C-3). Gfx declared with `GFXDECODE_RAM`/`GFXDECODE_DEVICE_RAM` is marked dirty after a load automatically (`9c3566728e4`, 2025-01-03, hap) — no post-load `mark_all_dirty()`; gfx created at run time still needs one.
+Already saved without registration: `emu_timer`s (state is saved, so allocate them in start), memory banks (current entry), memory views (selected slot, refreshed after load), memory shares and `.ram()` map entries, `output_finder` values, the device clock, a CPU's own registers and the execute state, screen timing, palettes, and every child device. Not saved: memory regions, handlers installed at run time, and pointers. Post-load only rebuilds: it never re-drives an output callback or another device's input line from restored state (`m_out_cb(BIT(m_sr, 9))`), because the receiver restores its own inputs and the push would mask a missing registration there (C-2). Declare the override `virtual void device_post_load() override ATTR_COLD;`; a derived class calls its base (C-3). Gfx declared with `GFXDECODE_RAM`/`GFXDECODE_DEVICE_RAM` is marked dirty after a load automatically (`9c3566728e4`, 2025-01-03, hap) — no post-load `mark_all_dirty()`; gfx created at run time still needs one.
 
-**Legacy forms**: `machine().save().register_postload(save_prepost_delegate(FUNC(cls::fn), this));` in `device_start`/`machine_start`. AJR (`1f7ff8fd9a3`, `da117d528ba`) and Vas Crabb (`97b67170277`, 77 overrides added) converted these; it still appears in new code (`src/mame/apple/civic.cpp`, `src/mame/bfm/bfm_cobra3.cpp`). `register_postload` is still right for non-device objects (`memory_view`, managers).
+**Legacy forms**: `machine().save().register_postload(save_prepost_delegate(FUNC(cls::fn), this));` in `device_start`/`machine_start`. AJR (`1f7ff8fd9a3`, `da117d528ba`) and Vas Crabb (`97b67170277`, 77 overrides added) converted these; it still appears in new code (`src/mame/apple/civic.cpp`, `src/mame/bfm/bfm_cobra3.cpp`). `register_postload` is still right for non-device objects (`memory_view`, managers). Such an object with work still running on other threads drains it from `register_presave` and `register_preload` (added `6cd1ec56782`, 2026-10-30, R. Belmont; `poly_manager` waits for its render threads), so nothing writes over state being saved or loaded; devices have `device_pre_save()` but no pre-load override.
 **Since**: `device_post_load` established (in `device.h` by `cd1c840ba49`, 2011); register_postload conversions from 2018
 **Evidence**: [T1] `src/emu/device.h` `device_post_load` — "update or invalidate caches, or de-serialise pointers"; [T1] `src/emu/schedule.cpp`, `emumem.cpp` (`memory_bank`, `allocate_memory`), `emumem_mview.cpp`, `output.cpp`, `diexec.cpp` register their own state; [T2] `docs/source/techspecs/memory.rst` — shares saved, regions not, dynamic mappings "have to be rebuilt after state load"; [T2] mame-review C-2, C-3; [T5] new files: `device_post_load` in 23, `register_postload` in 3 (master: 145 vs 49)
-**Key symbols**: `device_post_load`, `device_pre_save`, `register_postload`, `save_prepost_delegate`
+**Key symbols**: `device_post_load`, `device_pre_save`, `register_postload`, `register_presave`, `register_preload`, `save_prepost_delegate`
 
 ### Saving from an interface mixin
 
@@ -134,7 +134,7 @@ A system without `MACHINE_SUPPORTS_SAVE` is itself `SAVE_UNSUPPORTED` (`game_dri
 
 **Legacy forms**: leaving the device unflagged and relying only on the system omitting `MACHINE_SUPPORTS_SAVE`; commented-out `save_item`s (C-2).
 **Since**: `f0e38cbe5be` (2025-05-01, Vas Crabb; first user `mc6852.h`)
-**Evidence**: [T1] `src/emu/device.h` `device_flags::SAVE_UNSUPPORTED`; [T1] `src/emu/gamedrv.h` `MACHINE_SUPPORTS_SAVE` — "All devices in the system supports save states"; [T1] `src/emu/validity.cpp`, `save.cpp`, `machine.cpp`, `device.cpp` (`device_t::start`); [T2] mame-review C-2, C-8; [T5] 11 device types on master, 5 in new files
+**Evidence**: [T1] `src/emu/device.h` `device_flags::SAVE_UNSUPPORTED`; [T1] `src/emu/gamedrv.h` `MACHINE_SUPPORTS_SAVE` — "All devices in the system supports save states"; [T1] `src/emu/validity.cpp`, `save.cpp`, `machine.cpp`, `device.cpp` (`device_t::start`); [T2] mame-review C-2, C-8; [T5] 11 device types on master, 5 in new files; `87fb18d0153` (2026-10-08, Curt Coder) added `flags::NOT_WORKING` to 21 devices
 **Key symbols**: `SAVE_UNSUPPORTED`, `emulation_flags`, `flags_type`, `MACHINE_SUPPORTS_SAVE`
 
 ## Superseded
@@ -145,5 +145,5 @@ A system without `MACHINE_SUPPORTS_SAVE` is itself `SAVE_UNSUPPORTED` (`game_dri
 
 ## Examples
 
-- `src/mame/igs/igs011_video.cpp` @ `5193d37fa8b` — Vas Crabb-tidied device: layer and priority RAM are `memory_share_creator`s (no registration), scalars by `NAME`, and `device_post_load` re-installs a dynamic protection mapping.
-- `src/mame/apple/mesh.cpp` @ `f7440868a3e` — R. Belmont: `enum class sequence_state : u8` with `ALLOW_SAVE_TYPE`, timer allocated in start and not registered, C array by `NAME`; deviation: saves `int` line-state members (C-2 Tidy).
+- `src/mame/igs/igs011_video.cpp` @ `1ddcb581da6` — Vas Crabb-tidied device: layer and priority RAM are `memory_share_creator`s (no registration), scalars by `NAME`, and `device_post_load` re-installs a dynamic protection mapping.
+- `src/mame/apple/mesh.cpp` @ `26552ddbf0d` — R. Belmont: `enum class sequence_state : u8` with `ALLOW_SAVE_TYPE`, timer allocated in start and not registered, C array by `NAME`; deviation: saves `int` line-state members (C-2 Tidy).

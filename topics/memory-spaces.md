@@ -106,4 +106,4 @@ A tap observes (and may modify `data`) without replacing the handler. `m_tap.rem
 ## Examples
 
 - `src/mame/apple/mac128.cpp` @ `0de3f3e47eb` — VPA contention on the VIA range in all three map variants.
-- `src/devices/bus/abcbus/lux10828.cpp` @ `832778ed63c` — `fdc_wait()` asserts `Z80_INPUT_LINE_WAIT` and calls `retry_access()` until the FDC raises INTRQ or DRQ.
+- `src/devices/bus/abcbus/lux10828.cpp` @ `9aff0d60199` — `fdc_wait()` asserts `Z80_INPUT_LINE_WAIT` and calls `retry_access()` until the FDC raises INTRQ or DRQ.

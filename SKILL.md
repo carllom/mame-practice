@@ -29,6 +29,8 @@ Each topic file opens with a TL;DR; read past it only for the rule you are apply
 - [object-finders](topics/object-finders.md) — finder members and arrays, finders in machine config and maps, outward-pointing finders and `lookup()`, self-resolving output finders, `device_resolve_objects()`
 - [save-states](topics/save-states.md) — `save_item`/`STRUCT_MEMBER`/`save_pointer`, enums, what saves itself, `device_post_load`, mixins, `SAVE_UNSUPPORTED`
 - [input-ports](topics/input-ports.md) — `FUNC()` port callbacks without side effects, current input types and removed flags, DIP switches and `DEF_STR` coinage, musical and natural keyboards, reading ports from code
+- [scsi](topics/scsi.md) — `nscsi` buses and connectors, controllers via `set_external_device`, discrete-logic hosts, HLE targets on `nscsi_full_device`; legacy `bus/scsi` removed 2026-11
+- [pci](topics/pci.md) — `pci_card_device` IDs, BARs, config space and IRQs, host bridges, `PCI_ROOT`/`"pci:DD.F"`/`PCI_SLOT` wiring; legacy PCI removed 2026-11
 - [cpp-library](topics/cpp-library.md) — `<bit>`, `<numbers>`, `std::endian` and float helpers, `requires` and constants under C++20, headers `emu.h` no longer provides, text and media file I/O
 
 ## Before a PR
@@ -37,4 +39,4 @@ Run `/mame-review` in a fresh session. The PR description names the AI model and
 
 ## Freshness
 
-Verified through master `ab1bc044b6d` (2026-10-06) and mame-review `442b673` (2026-09-30). Where code on your branch is newer, the `src/emu` headers win.
+Verified through master `d87b05623fb` (2026-11-06) and mame-review `9a097a9` (2026-10-31, v1.1.2). Where code on your branch is newer, the `src/emu` headers win.

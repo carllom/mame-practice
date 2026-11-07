@@ -7,7 +7,7 @@ Device callbacks (`devcb_*`), their binding in machine configuration, CPU input 
 - Declare `devcb_write_line m_irq_cb;`, construct it `m_irq_cb(*this)` (reads also take a default value), expose `auto irq_cb() { return m_irq_cb.bind(); }`; never call `resolve()` on a devcb.
 - Fire a line callback with 0/1 when the output changes; keep `ASSERT_LINE`/`CLEAR_LINE` for `set_input_line` (D-7).
 - Wire in config: `.set_inputline(m_maincpu, INPUT_LINE_IRQ0)`, `.set_ioport`, `.set_constant`, `.bit(n)`, `.invert()`, `.append(...)`; merge sources with `INPUT_MERGER_*`.
-- Supply vectors from `set_irq_acknowledge_callback(FUNC(...))` returning the vector from an `IRQ_CALLBACK_MEMBER`; `set_input_line_and_vector` is `[[deprecated]]`.
+- Supply vectors from `set_irq_acknowledge_callback(FUNC(...))` returning the vector from an `IRQ_CALLBACK_MEMBER`; `set_input_line_and_vector`/`set_input_line_vector` are gone (`8cbf055b658`, 2026-10-28).
 - Model the acknowledge: assert, then clear in the ack callback or the device's status read — not `HOLD_LINE` (C-9).
 
 ## Rules
@@ -20,7 +20,7 @@ Device callbacks (`devcb_*`), their binding in machine configuration, CPU input 
 // mydev.h
 	auto irq_cb() { return m_irq_cb.bind(); }
 	auto in_pa_cb() { return m_in_pa_cb.bind(); }
-	template <unsigned N> auto out_p_cb() { return m_out_p_cb[N].bind(); }
+	template <u32 N> auto out_p_cb() { return m_out_p_cb[N].bind(); }   // u32, not unsigned (T-8)
 	void strobe_w(int state);  // input lines take int state, never bool/u8
 private:
 	void update_irq();
@@ -70,7 +70,7 @@ Optional pins: the device tests `if (!m_in_pa_cb.isunset())` and otherwise does 
 ```
 
 `.set_inputline(cpu, line)` passes the 0/1 value as the line state. The three-argument form `.set_inputline(cpu, line, ASSERT_LINE)` only writes that value when the input is non-zero — a set-only flip-flop that something else (an ack callback) clears. `.set_constant` is read-side only. Configuration is the only place to bind; signal writes belong in start/reset (mame-review C-3).
-**Legacy forms**: trampolines like `void irq_w(int state) { m_maincpu->set_input_line(0, state ? ASSERT_LINE : CLEAR_LINE); }`; empty lambdas `.set([] (int state) { })` (D-7); `.set_inputline(m_maincpu, 1, HOLD_LINE)` (still added in new code: `src/mame/namco/funcube.cpp`; C-9).
+**Legacy forms**: trampolines like `void irq_w(int state) { m_maincpu->set_input_line(0, state ? ASSERT_LINE : CLEAR_LINE); }`; empty lambdas `.set([] (int state) { })` (D-7); `.set_inputline(m_maincpu, 1, HOLD_LINE)` (still added in new code: `src/mame/namco/funcube.cpp`; C-9); a write handler that fans bits out to device lines through `ioport("EEPROMOUT")->write(data, 0xff)` and `IPT_OUTPUT` + `PORT_WRITE_LINE_DEVICE_MEMBER` instead of calling `m_eeprom->di_write(BIT(data, 0))` directly (D-7, since mame-review 1.1).
 **Since**: `c3fb11c2c98` (2018-07-07)
 **Evidence**: [T1] `src/emu/devcb.h` — `inputline_builder` calls `exec.set_input_line(linenum, data)`; `latched_inputline_builder` only `if (data) exec.set_input_line(linenum, value)`; [T2] mame-review D-7
 **Key symbols**: `set_inputline`, `set_ioport`, `set_constant`, `append`, `bit`, `invert`, `rshift`, `set_membank`, `set_output`
@@ -107,11 +107,11 @@ IRQ_CALLBACK_MEMBER(v100_state::irq_ack)
 	// or a vectoring device: set_irq_acknowledge_callback(m_pic, FUNC(pic8259_device::inta_cb))
 ```
 
-Compute the vector at acknowledge time from the pending sources, so priorities and masks apply when the CPU takes it. Z80 RST vectors from discrete logic come from `RST_NEG_BUFFER`/`RST_POS_BUFFER` (`machine/rstbuf.h`, `rst28_w` + `inta_cb`). Z80 code in IM 1 needs no vector at all.
-**Legacy forms**: `set_input_line_and_vector(0, HOLD_LINE, 0xd7)`, `set_input_line_vector(line, vec)` (124 occurrences left on master, none in files added in the last year); `IRQ_CALLBACK_MEMBER` that only returns a constant while the line is still `HOLD_LINE` (the mechanical form of the 2026-06 conversions, e.g. `652fbfedba8`).
-**Since**: `85a96b3844f` (2026-06-29) deprecated the vector setters; `set_irq_acknowledge_callback` established (`3e73b779d0f`, 2013-01-31, delegates)
-**Evidence**: [T1] `src/emu/diexec.h` — `[[deprecated("set_input_line_and_vector is deprecated; use set_irq_acknowledge_callback instead")]]`; [T3] `7d7fa772eb5` (O. Galibert, segas32: level line plus vector chosen in the ack callback); `4f52feda4c7` (saturn_scu: `HOLD_LINE` replaced by assert + clear in `irq_ack_cb` — deviation: the SCU still drives `m_hostcpu` directly instead of an IRQ devcb, D-10)
-**Key symbols**: `set_irq_acknowledge_callback`, `IRQ_CALLBACK_MEMBER`, `device_irq_acknowledge_delegate`, `standard_irq_callback`, `inta_cb`, `rst_neg_buffer_device`, `set_input_line_and_vector`, `set_input_line_vector`
+Compute the vector at acknowledge time from the pending sources, so priorities and masks apply when the CPU takes it. When the vector depends on which event raised the request (two scanline IRQs on one line), latch it in a saved member as you assert, and return that member; never derive it from `m_screen->vpos()` in the callback — Vas Crabb reverted exactly that in `59074c50085`. Without a callback the core supplies `execute_default_irq_vector(line)` (0xff on Z80, i.e. RST 38h), so Z80 code in IM 1 needs no vector at all. Z80 RST vectors from discrete logic come from `RST_NEG_BUFFER`/`RST_POS_BUFFER` (`machine/rstbuf.h`, `rst28_w` + `inta_cb`).
+**Legacy forms**: `set_input_line_and_vector(0, HOLD_LINE, 0xd7)`, `set_input_line_vector(line, vec)` — no longer compile; `IRQ_CALLBACK_MEMBER` that only returns a constant while the line is still `HOLD_LINE` (the mechanical form of the 2026-06 conversions, e.g. `652fbfedba8`, and of `darkmist.cpp`/`deadang.cpp` after `59074c50085`).
+**Since**: `85a96b3844f` (2026-06-29) deprecated the vector setters; `267bb9df99d` (2026-10-21) and `8cbf055b658` (2026-10-28, Ryan Holtz, 66 files) removed them; `9c0fdc8c2f3` (2026-10-29, Vas Crabb) removed the stored vector from `device_input`; `set_irq_acknowledge_callback` established (`3e73b779d0f`, 2013-01-31, delegates)
+**Evidence**: [T1] `src/emu/diexec.cpp` `default_irq_callback` returns `default_irq_vector(m_linenum)`; [T3] `9c0fdc8c2f3` — "Most of the time it should be possible to emulate the logic for generating the interrupt vector in the interrupt acknowledge callback"; [T3] `8cbf055b658` (`capcom/1942.cpp`: `ASSERT_LINE` from the scanline timer, `CLEAR_LINE` and `m_irq_vector` in the ack callback); [T3] `7d7fa772eb5` (O. Galibert, segas32: level line plus vector chosen in the ack callback); `4f52feda4c7` (saturn_scu: `HOLD_LINE` replaced by assert + clear in `irq_ack_cb` — deviation: the SCU still drives `m_hostcpu` directly instead of an IRQ devcb, D-10)
+**Key symbols**: `set_irq_acknowledge_callback`, `IRQ_CALLBACK_MEMBER`, `device_irq_acknowledge_delegate`, `standard_irq_callback`, `default_irq_vector`, `execute_default_irq_vector`, `inta_cb`, `rst_neg_buffer_device`
 
 ### Combining sources; latches
 
@@ -133,11 +133,11 @@ Two callbacks bound to one input line overwrite each other (D-7); use `INPUT_MER
 
 ## Superseded
 
-- `set_input_line_and_vector` / `set_input_line_vector` — superseded by `set_irq_acknowledge_callback` in `85a96b3844f` (2026-06-29).
+- `set_input_line_and_vector` / `set_input_line_vector` — superseded by `set_irq_acknowledge_callback` in `85a96b3844f` (2026-06-29), removed in `8cbf055b658` (2026-10-28).
 - `devcb.resolve()` / `resolve_safe()` / `isnull()` — superseded by self-resolving callbacks and `isunset()` in `e9c1f4a42a6` (2023-06-17).
 - `(DECLARE_)WRITE_LINE_MEMBER` / `READ_LINE_MEMBER` — superseded by plain `void f(int state)` / `int f()` in `9f661e567c4` (2023-05-31).
 
 ## Examples
 
-- `src/devices/machine/am9517a.h` @ `9a2cf2453e1` — `bind()` accessors, `template <unsigned C>` accessors over `devcb_read8::array<4>` / `devcb_write_line::array<4>`, read defaults in the `.cpp` constructor.
+- `src/devices/machine/am9517a.h` @ `9a2cf2453e1` — `bind()` accessors, `template <unsigned C>` accessors over `devcb_read8::array<4>` / `devcb_write_line::array<4>`, read defaults in the `.cpp` constructor; deviation: `template <unsigned C>` (T-8).
 - `src/mame/visual/v100.cpp` @ `774a180df2b` — latched `set_inputline(..., ASSERT_LINE)` cleared in an `IRQ_CALLBACK_MEMBER` that returns the vector, `INPUT_MERGER_ALL_HIGH`, `.append(...).bit(7)`, `.bit(6).invert()`; deviation: binds the merger by tag string `"acts"` instead of a finder.
