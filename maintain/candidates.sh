@@ -6,10 +6,12 @@ set -euo pipefail
 repo=$1 from=$2 to=${3:-master}
 range="$from..$to"
 cd "$repo"
+# API headers outside src/emu that a topic covers (pci, scsi)
+api="src/devices/machine/pci.h src/devices/bus/pci/pci_slot.h src/devices/machine/nscsi_bus.h src/devices/machine/nscsi_hle.h"
 tmp=$(mktemp)
 
 {
-	git log --format='%H core' "$range" -- src/emu src/lib/util docs/source/techspecs docs/source/contributing
+	git log --format='%H core' "$range" -- src/emu src/lib/util docs/source/techspecs docs/source/contributing $api
 	git log --format='%H deprecated' -G'\[\[deprecated' "$range"
 	git log --format='%H keyword' -i -E --grep='deprecat|instead of|helper|\bAPI\b|migrat|convert' "$range" -- src
 	git log --format='@%H' --name-only "$range" -- src/mame src/devices |

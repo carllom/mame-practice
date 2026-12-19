@@ -13,7 +13,7 @@ Topic format, the relationship to mame-review, and authority tiers: [FORMAT.md](
 ## Steps
 
 1. **Range.** Read `state.md` for the scanned-through hash. In the MAME checkout, confirm `master` is ahead of it. Nothing new → skip to step 6.
-2. **Candidates.** Run `candidates.sh <mame-repo> <scanned-through>`. Take the oldest 100 lines as this batch. Tags: `core` (touches `src/emu`, `src/lib/util`, `docs/source/techspecs|contributing`), `deprecated` (adds/removes `[[deprecated]]`), `keyword` (message), `mass` (≥20 files under `src/mame`/`src/devices`).
+2. **Candidates.** Run `candidates.sh <mame-repo> <scanned-through>`. Take the oldest 100 lines as this batch. Tags: `core` (touches `src/emu`, `src/lib/util`, `docs/source/techspecs|contributing`, or the PCI and SCSI API headers listed in `$api`; add a header there when a topic covers an API outside `src/emu`), `deprecated` (adds/removes `[[deprecated]]`), `keyword` (message), `mass` (≥20 files under `src/mame`/`src/devices`).
 3. **Triage.** For each candidate, read the message and `git show --stat`; read the diff of core files, and for `mass` commits a few representative hunks. Decide the verdict:
    - `new` — introduces an API or idiom that changes how drivers/devices should be written
    - `deprecates` — marks or removes an old form
