@@ -1,6 +1,6 @@
 # C++20 language, library and headers
 
-Which standard facility or MAME helper to use, and which header to include for it, now that MAME builds as C++20 (`eea4b471906`, 2026-04-02). mame-review rules that govern it: T-2 (casts), T-4 (constexpr), T-5 (MAME helpers), T-6 (standard library over C), L-2 (strings), F-3 (includes), C-5, C-6, C-7. None of them covers `<bit>`, `<numbers>`, `std::endian` or `requires`; T-5 still applies alongside these rules.
+Which standard facility or MAME helper to use, and which header to include for it, now that MAME builds as C++20 (`eea4b471906`, 2026-04-02). mame-review rules that govern it: T-2 (casts), T-4 (constexpr), T-5 (MAME helpers), T-6 (standard library over C), L-2 (strings), F-3 (includes), C-5, C-6, C-7. T-6 and C-5 cover `<bit>` since mame-review 1.3; nothing there covers `<numbers>`, `std::endian` or `requires`. T-5 still applies alongside these rules.
 
 ## TL;DR
 
@@ -24,11 +24,11 @@ int const level = 31 - std::countl_zero(u32(m_irq_pending));    // m_irq_pending
 u32 const rotated = std::rotr(m_reg, shift);                    // m_reg is u32; any int shift
 ```
 
-The argument must be an unsigned integer type: not `bool`, not `char`, not signed. Integer promotion turns `u8(x) & 0x0f` into `int`, so wrap the expression (`u32(...)`, T-2) or name the type (`std::rotr<u32>(...)`). The result is counted over the argument's own width. Code that replaces `count_leading_zeros_32(x)` with a `u8` or `u16` `x` must write `std::countl_zero(u32(x))`. The multiply/divide helpers in `eminline.h` (`mulu_32x32_hi`, `mul_64x64`, `divu_64x32_rem`) are still current; `cxx.rst` points to them.
+The argument must be an unsigned integer type (C-5): not `bool`, not `char`, not signed. Integer promotion turns `u8(x) & 0x0f` into `int`, so wrap the expression (`u32(...)`, T-2) or name the type (`std::rotr<u32>(...)`). The result is counted over the argument's own width. Code that replaces `count_leading_zeros_32(x)` with a `u8` or `u16` `x` must write `std::countl_zero(u32(x))`. The multiply/divide helpers in `eminline.h` (`mulu_32x32_hi`, `mul_64x64`, `divu_64x32_rem`) are still current; `cxx.rst` points to them.
 
 **Legacy forms**: `count_leading_zeros_32/64`, `count_leading_ones_32/64`, `population_count_32/64`, `rotl_32`/`rotr_32`/`rotl_64`/`rotr_64`. All are removed and no longer compile. Also hand-rolled popcount loops or tables, and `(x << n) | (x >> (32 - n))`, which is undefined when `n` is 0 (C-5).
 **Since**: `b76d72b20cc` (2026-05-25, Vas Crabb) for counts; `63c2ec0ccfe` (2026-08-03, AJR) for rotates
-**Evidence**: [T3] both commits retire the `eminline.h` functions; [T2] `cxx.rst` § MAME-Specific Helpers lost its list in `e0adb59e6ad` and now refers only to `eminline.h` for mul/div; [T2] mame-review T-5, C-5; [T5] 15 files added in the last year use `<bit>` functions and none uses a removed helper. Deviation: only 5 of them include `<bit>` themselves; the rest get it through `emu.h` → `emucore.h`, which F-3 doesn't allow.
+**Evidence**: [T3] both commits retire the `eminline.h` functions; [T2] `cxx.rst` § MAME-Specific Helpers lost its list in `e0adb59e6ad` and now refers only to `eminline.h` for mul/div; [T2] mame-review T-5, T-6, C-5; [T5] 15 files added in the last year use `<bit>` functions and none uses a removed helper. Deviation: only 5 of them include `<bit>` themselves; the rest get it through `emu.h` → `emucore.h`, which F-3 doesn't allow.
 **Key symbols**: `std::countl_zero`, `std::countl_one`, `std::popcount`, `std::rotr`, `mulu_32x32_hi`
 
 ### Numeric constants and float helpers
@@ -44,11 +44,11 @@ float const f = u2f(m_fpr[n]);                                  // u32 bits → 
 double const u = std::cos(DEGREE_TO_RADIAN<double>(s_phase[i] + m_tint));   // int argument
 ```
 
-`DEGREE_TO_RADIAN` and `RADIAN_TO_DEGREE` deduce `T` from the argument and use `std::numbers::pi_v<T>`, so an integer argument needs `<double>`. `double` code uses plain `std::numbers::pi`. `std::numbers` has no 1/√2 constant; write `std::numbers::sqrt2 / 2`. For other same-size type punning, use `std::bit_cast`. `corefloat.h` also provides `fpmod1` and `fmaprange`.
+`DEGREE_TO_RADIAN` and `RADIAN_TO_DEGREE` deduce `T` from the argument and use `std::numbers::pi_v<T>`, so an integer argument needs `<double>`. `double` code uses plain `std::numbers::pi`. `std::numbers` has no 1/√2 constant; write `std::numbers::sqrt2 / 2`. For other same-size type punning, use `std::bit_cast`. `corefloat.h` also provides `fpmod1` and `fmaprange`. Code that calls `std::fesetround` restores the previous mode before returning; an interpreter that needs other rounding modes uses softfloat (C-6).
 
 **Legacy forms**: `M_PI`, `M_SQRT2` and other `M_*` macros. They aren't standard C++, and `emucore.h` no longer defines a fallback. Also a local `#define PI 3.14159…`, `union { float f; u32 u; }` punning, and `*(float *)&x`. Unqualified `abs()` on an `int64_t` or a `float` broke the Clang 23.1.4 Windows build; write `std::abs` (`ce4601165dc`, 2026-11-04, fixed `atastorage.cpp` and `src/emu/audio_effects/eq.cpp`). `u2f`/`f2u`/`DEGREE_TO_RADIAN` keep their names but used to come from `emu.h`; they now need `corefloat.h`.
 **Since**: `bdf56c6ae80` (2026-05-29, AJR); `afd3f3da405` (2026-05-31, AJR) created `corefloat.h`; `f624932c2be` (2026-06-28) added `fpmod1` and `fmaprange`
-**Evidence**: [T1] `src/lib/util/corefloat.h`: `constexpr` `u2f`…`d2u` on `std::bit_cast`; [T3] `bdf56c6ae80` replaced `M_PI` across `src/emu` and `src/devices`; [T2] mame-review T-4; [T5] files added in the last year: no `M_PI`; all 5 that use `std::numbers` include `<numbers>`
+**Evidence**: [T1] `src/lib/util/corefloat.h`: `constexpr` `u2f`…`d2u` on `std::bit_cast`; [T3] `bdf56c6ae80` replaced `M_PI` across `src/emu` and `src/devices`; [T2] mame-review T-4, C-6; [T5] files added in the last year: no `M_PI`; all 5 that use `std::numbers` include `<numbers>`
 **Key symbols**: `u2f`, `f2u`, `u2d`, `d2u`, `DEGREE_TO_RADIAN`, `RADIAN_TO_DEGREE`, `fpmod1`, `fmaprange`
 
 ### Endianness and multibyte data

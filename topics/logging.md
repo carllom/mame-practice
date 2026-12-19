@@ -104,4 +104,4 @@ None yet.
 ## Examples
 
 - `src/devices/machine/nscsi_hle.cpp` @ `443a65d4e5a` — named channels, `LOG` for general plus `LOGMASKED` for detail; deviation: ships with one channel enabled.
-- `src/devices/machine/atahle.cpp` @ `5458892b8ec` — wrapper macros and logging from a mixin via `device().machine().describe_context()`; deviation: live `LOG_OUTPUT_FUNC osd_printf_info`.
+- `src/devices/machine/atahle.cpp` @ `7dbf3a3a990` — wrapper macros and logging from a mixin via `device().machine().describe_context()`; deviation: live `LOG_OUTPUT_FUNC osd_printf_info`.

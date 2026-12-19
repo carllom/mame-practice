@@ -1,6 +1,6 @@
 # Input ports
 
-Writing `INPUT_PORTS_START` blocks (`src/emu/ioport.h`, `src/emu/inpttype.h`) and the code that reads them. mame-review rules that govern it: I-1 (input types, matrix reads), I-2 (DIP switches), I-3 (keyboards), I-4 (the system macro that names the block), C-1 (side effects in reads), D-1 (port finders).
+Writing `INPUT_PORTS_START` blocks (`src/emu/ioport.h`, `src/emu/inpttype.h`) and the code that reads them. mame-review rules that govern it: I-1 (input types, matrix reads), I-2 (DIP switches), I-3 (keyboards), I-4 (the system macro that names the block), I-6 (definitions describe the hardware), C-1 (side effects in reads), D-1 (port finders).
 
 ## TL;DR
 
@@ -30,7 +30,7 @@ INPUT_PORTS_START( mysys )
 INPUT_PORTS_END
 ```
 
-The block goes in the INPUT column of the system macro (I-4), or a device returns it from `ioport_constructor device_input_ports() const override` as `INPUT_PORTS_NAME(mydev)`. `IPT_OUTPUT` bits with `PORT_WRITE_LINE_MEMBER` / `PORT_WRITE_LINE_DEVICE_MEMBER` route a CPU port's output callback to a device line (`src/mame/casio/ctk2000.cpp`); a write handler that only fans bits out to device lines calls those devices directly instead of `ioport("OUT")->write(data, 0xff)` (D-7: "Don't do unnecessary indirection through I/O port"). The core reads every port once per frame (`ioport_manager::frame_update`), so a custom or read-line function must change nothing. Vas Crabb's revert `571f3d4b723` (2026-05-15) says "If a custom input member has side effects, it's broken. Use a read callback of some kind… instead." That is stricter than C-1, which allows a side effect guarded by `side_effects_disabled()`. `INPUT_CHANGED_MEMBER` handlers are input events, not reads, so they may change state.
+The block goes in the INPUT column of the system macro (I-4), or a device returns it from `ioport_constructor device_input_ports() const override` as `INPUT_PORTS_NAME(mydev)`. `IPT_OUTPUT` bits with `PORT_WRITE_LINE_MEMBER` / `PORT_WRITE_LINE_DEVICE_MEMBER` route a CPU port's output callback to a device line (`src/mame/casio/ctk2000.cpp`); a write handler that only fans bits out to device lines calls those devices directly instead of `ioport("OUT")->write(data, 0xff)` (D-7: "Don't do unnecessary indirection through I/O port"). The core reads every port once per frame (`ioport_manager::frame_update`), so a custom or read-line function must change nothing. Vas Crabb's revert `571f3d4b723` (2026-05-15) says "If a custom input member has side effects, it's broken. Use a read callback of some kind… instead." C-1 says the same since mame-review 1.3: these aren't memory handlers, so a `side_effects_disabled()` guard fixes nothing. `INPUT_CHANGED_MEMBER` handlers are input events, not reads, so they may change state. They get the value after polarity is applied, so a pressed `IP_ACTIVE_LOW` button arrives as `newval` 0: test `!newval` and leave the polarity as the hardware has it (I-6).
 
 **Legacy forms**: `PORT_CUSTOM_MEMBER(cls, fn)`, `PORT_READ_LINE_DEVICE_MEMBER("tag", cls, fn)`, `PORT_CHANGED_MEMBER(DEVICE_SELF, cls, fn, 0)`, `PORT_CROSSHAIR_MAPPER(fn)`. These took separate class and member arguments, and they stopped compiling at `5f4e3730d9d` (2024-10-18, Vas Crabb, 927 files). `CUSTOM_INPUT_MEMBER(fn)`/`DECLARE_CUSTOM_INPUT_MEMBER(fn)` became a plain `ioport_value fn()` in `dc26fcd1bb2` (2024-09-16). `PORT_VBLANK("screen")`/`PORT_HBLANK` were removed in `076147c601a` (2024-12-04) and are spelled out as above.
 **Since**: `5f4e3730d9d` (2024-10-18)
@@ -52,12 +52,12 @@ The block goes in the INPUT column of the system macro (I-4), or a device return
 	PORT_BIT( 0xc0, IP_ACTIVE_LOW, IPT_UNUSED )
 ```
 
-I-1 covers which type to choose. This rule only tracks the types that changed. Several doors share `IPT_DOOR` and are told apart by `PORT_NAME("Main door")`, `PORT_NAME("Cashbox door")` and so on (`src/mame/acorn/aristmk5.cpp`).
+I-1 covers which type to choose. This rule only tracks the types that changed. Several doors share `IPT_DOOR` and are told apart by `PORT_NAME("Main door")`, `PORT_NAME("Cashbox door")` and so on (`src/mame/acorn/aristmk5.cpp`). For an H-pattern gear shifter use `HSHIFT_HELPER` (`src/mame/shared/hshift_helper.h`, generalised from the Midway one in `8bc0f97dd19`, 2026-12-10, Vas Crabb): it adds its own `CONF` port for sticky, toggling, sequential or real shifters, and the driver places the bits of `gears_r()` (`sega/model2.cpp`).
 
 **Legacy forms**: `IPT_TILT1`…`IPT_TILT4` became `IPT_TILT`, and `IPT_GAMBLE_DOOR`/`IPT_INTERLOCK` became `IPT_DOOR`, in `879bcb8b8cb` (2026-02-03, hap, 54 files). `IPT_GAMBLE_SERVICE` became `IPT_SERVICE1` in `237d736a310` (2026-03-22). `PORT_OPTIONAL` was removed in `20a61a456e9` (2025-09-22) as "poorly defined". `PORT_ROTATED` was removed in `bd303b15dcf` (2025-09-25). `PORT_RESET` on relative analog fields is `[[deprecated("… manage counter state explicitly")]]` (`c378ea08709`, 2021-11-25) and still used in 13 files (`bus/sat_ctrl/mouse.cpp`, `sega/zaxxon.cpp`, …); `9d4c530a4d3` (2026-11-01, Ryan Holtz, `taito/cyclemb.cpp`) shows the conversion — keep the last reading in a saved member and compute the delta yourself.
 **Since**: `879bcb8b8cb` (2026-02-03)
 **Evidence**: [T1] `src/emu/inpttype.h` (no `IPT_TILT1`, `IPT_GAMBLE_DOOR`, `IPT_INTERLOCK` or `IPT_GAMBLE_SERVICE`); [T1] `src/emu/ioport.h` `field_set_analog_reset` `[[deprecated]]`; [T1] `src/emu/validity.cpp` rejects `IPT_INVALID` ("use IPT_OTHER instead") and UI types in drivers; [T2] mame-review I-1
-**Key symbols**: `IPT_TILT`, `IPT_DOOR`, `IPT_SERVICE1`, `IPT_GAMBLE_KEYIN`, `IPT_GAMBLE_BOOK`, `IPT_CUSTOM`, `IPT_OUTPUT`, `PORT_TOGGLE`, `PORT_IMPULSE`, `PORT_RESET`
+**Key symbols**: `IPT_TILT`, `IPT_DOOR`, `IPT_SERVICE1`, `IPT_GAMBLE_KEYIN`, `IPT_GAMBLE_BOOK`, `IPT_CUSTOM`, `IPT_OUTPUT`, `PORT_TOGGLE`, `PORT_IMPULSE`, `PORT_RESET`, `HSHIFT_HELPER`
 
 ### DIP switches and coinage
 
@@ -77,12 +77,12 @@ I-1 covers which type to choose. This rule only tracks the types that changed. S
 	PORT_DIPSETTING(    0x10, DEF_STR( On ) )
 ```
 
-Naming, ordering and `Unknown`/`Unused` follow I-2. The coinage strings run from `10C_1C` to `1C_100C`. Ratios that are commented out in `ioport.h`, such as `1C_15C`, stay literal. `-validate` fails a literal that matches a default string ("Must use DEF_STR"). It also fails a location with an empty switch name or a number below 1, or one whose switch count doesn't match the mask's bits.
+Naming, ordering and `Unknown`/`Unused` follow I-2, as does the split between `PORT_DIPNAME` (physical switches) and `PORT_CONFNAME` (jumpers, wiring, emulation options). Coinage runs from least to most generous (`2C_1C`, `1C_1C`, `1C_2C`). The coinage strings run from `10C_1C` to `1C_100C`. Ratios that are commented out in `ioport.h`, such as `1C_15C`, stay literal. `-validate` fails a literal that matches a default string ("Must use DEF_STR"). It also fails a location with an empty switch name or a number below 1, or one whose switch count doesn't match the mask's bits. Since `8bc0f97dd19` it also fails a `PORT_CONDITION` with an empty mask, and accepts one that names a subdevice's port (`"gears:CONF"`). Masks and values that another file's `PORT_CONDITION` must repeat are named constants in the owning device's header, as in `HSHIFT_CONDITION_H(tag)` (I-6).
 
 **Legacy forms**: `"1 Coin/10 Credits"`, `"10 Coins/1 Credit"` and `"1 Coin/100 Credits"` as literals, replaced in 87 files by `0fb8763322f` (2025-07-07, hap). `PORT_DIPLOCATION(":1")` or `"SW1:0"` passed validation before `fc41ef0c9a7` (2024-10-05, Vas Crabb).
 **Since**: `0fb8763322f` (2025-07-07)
-**Evidence**: [T1] `src/emu/ioport.h` `input_string_index` (`__input_string_coinage_start`…`_end`); [T1] `src/emu/ioport.cpp` `ioport_field::expand_diplocation`; [T1] `src/emu/validity.cpp` `get_defstr_index`; [T2] mame-review I-2; [T5] 36 of the 52 files added in the last year that have `PORT_DIPNAME` also use `PORT_DIPLOCATION`
-**Key symbols**: `DEF_STR`, `INPUT_STRING_1C_10C`, `INPUT_STRING_10C_1C`, `INPUT_STRING_1C_100C`, `PORT_DIPLOCATION`, `PORT_DIPUNKNOWN_DIPLOC`, `PORT_SERVICE_DIPLOC`, `PORT_CONFNAME`, `PORT_CONFSETTING`
+**Evidence**: [T1] `src/emu/ioport.h` `input_string_index` (`__input_string_coinage_start`…`_end`); [T1] `src/emu/ioport.cpp` `ioport_field::expand_diplocation`; [T1] `src/emu/validity.cpp` `get_defstr_index`, `validate_condition`, `validate_dip_settings` ("proper coin sort order"); [T3] `32f404cbd50` (Vas Crabb: "Sort coinage settings from least to most generous"); [T2] mame-review I-2; [T5] 36 of the 52 files added in the last year that have `PORT_DIPNAME` also use `PORT_DIPLOCATION`
+**Key symbols**: `DEF_STR`, `INPUT_STRING_1C_10C`, `INPUT_STRING_10C_1C`, `INPUT_STRING_1C_100C`, `PORT_DIPLOCATION`, `PORT_DIPUNKNOWN_DIPLOC`, `PORT_SERVICE_DIPLOC`, `PORT_CONFNAME`, `PORT_CONFSETTING`, `PORT_CONDITION`
 
 ### Musical and natural keyboards
 

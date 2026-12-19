@@ -777,3 +777,111 @@ mame-review X-3 changed -
 ## Inbox promotion (2026-11-07)
 
 inbox → scsi, pci  legacy SCSI/PCI retirement entry promoted on request; drafted as one buses topic, split at 175 lines
+
+## master d87b05623fb..ad5ea3d3b31 (2026-12-19)
+
+d38eb9959cd noise - CHD/CD raw offset fix, ATA slot option
+61a02ba8de2 noise - goldnpkr inputs
+beb1fd5da85 docs inbox uml_architecture.rst started
+0181d85e2d8 migration address-maps,save-states 6883 SAM: catch-all read/write handlers replaced by memory views, native RAM and host maps
+57111abb087 noise - NuBus Ethernet card
+62e12d01d6f docs inbox uml_architecture.rst continued
+e0a5e1cad5d docs inbox uml_architecture.rst continued; uml::code_handle::string() returns std::string
+8dc81b82f21 docs inbox uml_architecture.rst, uml_instructions.rst expanded
+80cfa430dd2 new memory-spaces,inbox device_execute_interface::signal_external_write; mpc10x snoop taps
+f64355141bc noise - CGP-220 printer
+f993b5e280a migration address-maps,device-structure Vas Crabb: addressing before handlers, device_t implementation label, ATTR_COLD on maps
+c2caa8969ad docs inbox uml_architecture.rst link fixes
+9cf98d883e7 noise - TRS-80 Model II card cage as a bus, existing slot practice
+85da70d8322 noise - unzip LZMA fix
+c081d87fa10 noise - S3 VGA recompute_params
+addae67c9e1 noise - ms32 priority mixing
+77976284a6a noise - SPI EEPROM devices merged
+ac3a9f5dcb1 noise - Ensoniq Mirage filters, MIDI, keyboard
+32c366cca98 noise - CF images to CHD
+c09815ea182 migration address-maps Vas Crabb: umask before handler; log lines in reads guarded (C-1, existing practice)
+286e74bfe1d noise - speaker set_levels, existing API
+f532f4ec730 noise - H19 TLB cards split into files
+43723d13d6a noise - Heathkit H9, XTAL addition
+8a340c1469c noise - Quadra AV clocks, XTAL additions
+2ab83c72923 noise - PowerPC DRC cache invalidation internals
+4eeae0bad8d noise - CGP-220 tidy
+db98e056a93 noise - new systems, ds1994 fixes
+15c3680bc75 noise - TMS320C82 parallel processors
+70b1adc9a7e noise - dsp563xx helper refactor
+8305bd9c01d new save-states device_rtc_interface saves its own m_register (inside a driver commit)
+48f2c993653 migration address-maps Vas Crabb: digit-grouped ranges and masks, umask before .m()
+b4d7ff30e2d noise - compact Mac RESET wiring
+d19b5702bdb noise - CD-i DVC
+7559ff905a7 noise - OpenH264 loaded dynamically through util::openh264, one user
+318a3912871 migration memory-spaces ad1848 indirect registers become a device address space (T5)
+10c37bc6a43 noise - Naomi G1 DMA rate
+e2351f5f9f0 noise - Z-39/Z-49 skeletons, XTAL additions
+abb1bbbc955 noise - macOS OSD touch
+6b5d5b7d890 noise - uPD7810 ADCX carry
+52dbb73c5b2 noise - XaviX SoC rework
+7bb31b0ada0 docs - uml_instructions.rst syntax corrections; e132xs/dsp16 fixes
+d5bba82a0a0 noise - H89 memory decoder PROMs and cards
+32f404cbd50 migration device-structure,input-ports Vas Crabb: GAMEL and a derived map instead of a state class; coinage least to most generous
+a0078a62b33 noise - Ramoth multicart
+812ca3447c8 noise - Access Virus layouts, fewer textures (O-1, existing practice)
+0cc217af4e8 noise - CHD multisession
+8297953c924 noise - H89 CPU mod clocks, DSM-240 wait states
+888b5d7cf32 noise - reSIDfp import (third-party [[deprecated]])
+1bac0004296 docs SKILL contributing: PR descriptions and review replies must not be LLM-generated
+e1ff15862c4 noise - srcclean
+62b5923cebe noise - C140 dividers
+c6ee77bd654 noise - Epson HX-20
+8bc0f97dd19 new input-ports PORT_CONDITION on subdevice ports allowed, empty mask rejected; HSHIFT_HELPER in mame/shared
+356cd7c57d8 migration input-ports gears_swap_r for shifter switch order
+650f1827dc9 migration input-ports model2 shifters on HSHIFT_HELPER
+ee67114f48f migration memory-spaces R. Belmont: zsg2 sample memory as a device address space
+6d6de13e5f3 noise - audio CPU interrupt rates
+a2b4e547abd noise - PowerPC alignment and endianness
+8d21d5fd131 noise - IGS025 users merged
+0b08a052bdc noise - IGS028
+
+Found by the drift check, not by candidates.sh (API headers outside src/emu):
+
+ca2f4d16d17 new pci map_bars extracted; address_base_w takes mem_mask
+fc81fbe1caa deprecates pci header_type_r overrides in host bridges no longer needed
+b9bd0740b52 migration memory-spaces,save-states IGS011 movable protection window: handlers replaced by taps
+
+## mame-review 9a097a9..68ceab7 (1.1.2 → 1.3, 2026-12-19)
+
+mame-review C-1 changed input-ports,SKILL
+mame-review C-3 changed device-structure
+mame-review C-5 changed cpp-library
+mame-review C-6 changed cpp-library
+mame-review C-8 changed -
+mame-review F-4 changed device-structure
+mame-review F-5 changed -
+mame-review F-6 changed -
+mame-review N-3 changed -
+mame-review D-1 changed -
+mame-review D-3 changed device-structure
+mame-review D-6 changed address-maps,save-states
+mame-review D-8 changed memory-spaces
+mame-review D-10 changed object-finders
+mame-review D-11 changed device-structure
+mame-review D-12 changed screens
+mame-review D-15 added inbox
+mame-review D-16 added object-finders,inbox
+mame-review T-1 changed -
+mame-review T-3 changed -
+mame-review T-4 changed -
+mame-review T-5 changed -
+mame-review T-6 changed cpp-library
+mame-review T-9 added object-finders,inbox
+mame-review L-3 changed -
+mame-review L-4 changed -
+mame-review X-1 changed -
+mame-review X-2 changed -
+mame-review I-1 changed -
+mame-review I-2 changed input-ports
+mame-review I-5 changed -
+mame-review I-6 added input-ports,object-finders
+mame-review O-1 changed inbox
+mame-review S-1 changed SKILL
+mame-review S-3 changed -
+mame-review S-4 changed -

@@ -143,4 +143,4 @@ void mysnd_device::device_clock_changed()
 ## Examples
 
 - `src/devices/sound/cf61909.cpp` @ `d0f1c15a0f6`: an output-only PCM chip with `stream_alloc(0, 1, clock() / CLOCKS_PER_SAMPLE)`, `set_sample_rate` in `device_clock_changed`, `update()` before register writes and in `rom_bank_pre_change`, and `put_int_clamp` for a 10-bit DAC. Written by Devin Acker and converted to the current API by O. Galibert.
-- `src/devices/sound/tda7433.cpp` @ `4a83bce04f3`: a 4-in/4-out volume chip with `SAMPLE_RATE_OUTPUT_ADAPTIVE` and `stream.get`/`stream.put` per channel, calling `update()` only when a register value changes (R. Belmont). Deviations: its log lines use `tag()` instead of `describe_context()` (L-1), and it has an empty `device_reset`.
+- `src/devices/sound/tda7433.cpp` @ `e1ff15862c4`: a 4-in/4-out volume chip with `SAMPLE_RATE_OUTPUT_ADAPTIVE` and `stream.get`/`stream.put` per channel, calling `update()` only when a register value changes (R. Belmont). Deviations: its log lines use `tag()` instead of `describe_context()` (L-1), and it has an empty `device_reset`.

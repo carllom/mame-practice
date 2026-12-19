@@ -1,6 +1,6 @@
 # Object finders
 
-Reaching devices, I/O ports, ROM regions, memory shares, banks and outputs through finder members (`src/emu/devfind.h`, `src/emu/output.ipp`). mame-review rules that govern it: D-1 (the finder rule), D-10 (devices reach outside only through configurable finders), D-8 (indexed finder arrays).
+Reaching devices, I/O ports, ROM regions, memory shares, banks and outputs through finder members (`src/emu/devfind.h`, `src/emu/output.ipp`). mame-review rules that govern it: D-1 (the finder rule), D-10 (devices reach outside only through configurable finders), D-8 (indexed finder arrays), D-16 (outputs are hardware signals), T-9 (keys and tables load as ROMs).
 
 ## TL;DR
 
@@ -36,7 +36,7 @@ memory_share_creator<u8> m_cram;           // finds the share, or creates it at 
 memory_bank_creator m_rombank;             // or required_memory_bank if the map declares it
 ```
 
-Finders are resolved before any `device_start` or `machine_start`, so from then on they work like pointers (`m_dsw[0]->read()`, `m_rom[addr]`, `m_rombank->set_entry(n)`). You can also format array tags with `%X` or `%c`, or give a brace list of tags. Extra constructor arguments go after the start index and apply to every element. Finders don't copy their tags, so pass literals. Use `optional_*` with `found()` / `read_safe(def)` only for hardware that is really optional (D-1).
+Finders are resolved before any `device_start` or `machine_start`, so from then on they work like pointers (`m_dsw[0]->read()`, `m_rom[addr]`, `m_rombank->set_entry(n)`). You can also format array tags with `%X` or `%c`, or give a brace list of tags. Extra constructor arguments go after the start index and apply to every element. Finders don't copy their tags, so pass literals. Use `optional_*` with `found()` / `read_safe(def)` only for hardware that is really optional (D-1). Keys, decryption tables and other machine data are a ROM region read through `required_region_ptr`, not an array in the source (T-9).
 
 **Legacy forms**: `ioport("IN0")->read()`, `membank("bank1")->set_entry(n)`, `memregion("gfx1")->base()`, `memshare("x")->ptr()` and `subdevice<T>("x")` called in handlers. D-1 allows these as one-time lookups in start or init, and new code still does that (`memregion("maincpu")->base()` in `src/devices/bus/qbus/bk_altpro.cpp`). `machine().device<T>(":maincpu")` has been `[[deprecated]]` since `09ed2579253` (2018-05-20). A `switch` over numbered tags should be a finder array (D-8). Casts of storage — `(u16 *)memregion(x)->base()`, `(u32 *)m_ram->pointer()` — became a width-matched `required_region_ptr<u32>` on `ROM_REGION32_LE`, `&memregion(x)->as_u16()` in start, or `m_ram->pointer<u32>()` when region and RAM storage was aligned in `3071a892c39` (2025-12-12, Vas Crabb). In slot cards, `device().machine().root_device().memregion(subtag(REGION).c_str())->base()` became `required_region_ptr<u8> m_rom(*this, REGION)` (`fd6e7a50a04`, 2026-08-15; also D-10).
 **Since**: established. Finders have been resolved before `device_start` since `d5ac7c11cfd` (2017-10-28).
@@ -91,7 +91,7 @@ m_mydev->set_rom_tag("gfx");         // C string: relative to the device being c
 
 `DUMMY_TAG` never resolves, so a missing setter call fails validation. Besides a C string or another finder, a device finder also accepts a device reference, often `*this`. You can add a convenience constructor that takes `T &&` and forwards it to the setter (see `h8500_intc.h`). During configuration, `m_cpu.lookup()` returns the current target before resolution.
 
-**Legacy forms**: `static void static_set_cpu_tag(device_t &device, const char *tag)` paired with an `MCFG_` macro; an absolute `":maincpu"` or a parent `"^ram"` tag inside a device (D-10, Blocking); `isabus.first.subdevice<isa16_device>(isabus.second)` built from `finder_target()` (`src/devices/machine/i82378zb_sio.cpp`), which `m_isabus.lookup()` replaces. `machine().driver_data<T>()` to reach the driver state, removed in `7947644129e` (2025-12-17) — use a `DUMMY_TAG` finder and setter.
+**Legacy forms**: `static void static_set_cpu_tag(device_t &device, const char *tag)` paired with an `MCFG_` macro; an absolute `":maincpu"` or a parent `"^ram"` tag inside a device (D-10, Blocking; devices under `src/mame` count too, and existing ones are no precedent); a `"^CONF"` finder for the device's own setting, which belongs in its `device_input_ports()` (I-6); `isabus.first.subdevice<isa16_device>(isabus.second)` built from `finder_target()` (`src/devices/machine/i82378zb_sio.cpp`), which `m_isabus.lookup()` replaces. `machine().driver_data<T>()` to reach the driver state, removed in `7947644129e` (2025-12-17) — use a `DUMMY_TAG` finder and setter.
 **Since**: established; `lookup()` since `58fed9839ff` (2023-06-12)
 **Evidence**: [T2] `object_finders.rst` § Connections between devices; [T1] `src/emu/devfind.h` `finder_base::DUMMY_TAG` ("Dummy tag always treated as not found"), `device_finder::lookup`; [T2] mame-review D-10; [T5] `finder_base::DUMMY_TAG` appears in 22 of the files added in the last year; `set_x_tag(T &&)` and `set_x(T &&tag)` setter names are about equally common (138 vs 132 on master)
 **Key symbols**: `DUMMY_TAG`, `set_tag`, `lookup`, `DEVICE_SELF`
@@ -112,7 +112,7 @@ void mysys_state::lamps_w(offs_t offset, u8 data)
 }
 ```
 
-Since `f4f6f34f2a8`, outputs are created during object resolution, so no `resolve()` call is needed. The constructor can also take a static array of names with the same dimensions as the finder. `set_name()` / `set_names()` rename outputs during configuration, relative to the device being configured. Names aren't copied, so they must outlive resolution. Since `5193d37fa8b` (2026-06-06), names are scoped to the owning device. Validation rejects names that are empty, start with `:`, `^` or `.`, or contain characters outside printable ASCII. An assignment sends a notification only when the value changes. Reading the finder (`operator s32`) returns the current value.
+Since `f4f6f34f2a8`, outputs are created during object resolution, so no `resolve()` call is needed. The constructor can also take a static array of names with the same dimensions as the finder. `set_name()` / `set_names()` rename outputs during configuration, relative to the device being configured. Names aren't copied, so they must outlive resolution. Since `5193d37fa8b` (2026-06-06), names are scoped to the owning device. Validation rejects names that are empty, start with `:`, `^` or `.`, or contain characters outside printable ASCII. An assignment sends a notification only when the value changes. Reading the finder (`operator s32`) returns the current value. Expose the signals the hardware drives (a red bit and a green bit), and leave mixing them to the layout (D-16).
 
 **Legacy forms**: `m_leds.resolve();` in `machine_start`/`device_start`, which no longer compiles; `output().set_value("led0", x)` / `get_value`, removed in `f4f6f34f2a8`; `output().set_led_value(n, x)` and `set_lamp_value`, removed in `2beba4ce73f` (2018-05-20); device-unique name prefixes added only to avoid global name clashes.
 **Since**: `e6e9ef439c2` (2017-07-29, N-dimensional finders); self-resolving since `f4f6f34f2a8`; device-scoped names since `5193d37fa8b`
@@ -146,4 +146,4 @@ MAME calls this after every finder has resolved and before any device starts. Us
 ## Examples
 
 - `src/devices/bus/a2kbd/am100kbd.cpp` @ `d2f5ed351dd` (AJR) shows device, ioport-array and output finders on a device, with `I8039(config, m_kbdmcu, …)` and no `resolve()`. Deviation: `key_matrix_r` loops to a literal `11` where it should use `m_keys.size()`.
-- `src/devices/cpu/h8500/h8500_intc.h` @ `63a8a30002f` (arbee, tidied by Vas Crabb) shows a `finder_base::DUMMY_TAG` device finder and a convenience constructor that forwards a tag-like `T &&`; the host instantiates it with `H8500_INTC(config, m_intc, *this)` in `h8510.cpp`.
+- `src/devices/cpu/h8500/h8500_intc.h` @ `868c260f62b` (arbee, tidied by Vas Crabb) shows a `finder_base::DUMMY_TAG` device finder and a convenience constructor that forwards a tag-like `T &&`; the host instantiates it with `H8500_INTC(config, m_intc, *this)` in `h8510.cpp`.

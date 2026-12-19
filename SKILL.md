@@ -14,7 +14,7 @@ Each topic file opens with a TL;DR; read past it only for the rule you are apply
 - **New files**: current practice throughout.
 - **Existing files**: new code uses current practice wherever it can sit beside the surrounding old style. Converting existing legacy code is a separate commit, made only when the user asks.
 - **Legacy forms** listed in topics are for recognizing old code; write the **Do** form.
-- **Debugger side effects**: every read handler, and everything it reaches, computes its value and applies state changes only under `!machine().side_effects_disabled()` — mame-review C-1.
+- **Debugger side effects**: every read handler, and everything it reaches, computes its value and applies state changes only under `!machine().side_effects_disabled()` — mame-review C-1. `PORT_CUSTOM_MEMBER` and `PORT_READ_LINE_MEMBER` functions have no side effects at all, guarded or not.
 
 ## Topics
 
@@ -23,7 +23,7 @@ Each topic file opens with a TL;DR; read past it only for the rule you are apply
 - [timers](topics/timers.md) — `emu_timer` allocation/arming/reset, durations and counter readback, `synchronize`, scanline `timer_device`
 - [sound-streams](topics/sound-streams.md) — `device_sound_interface`, the 2025 `sound_stream_update` API, stream updates, sample rates, speakers and routing
 - [address-maps](topics/address-maps.md) — map entries and handler forms, `memory_view`, banks, shares and run-time installs, `offs_t` width
-- [memory-spaces](topics/memory-spaces.md) — device maps and space configs, `memory_access`, `device_rom_interface`, MMU logical spaces, wait states and contention, taps
+- [memory-spaces](topics/memory-spaces.md) — device maps and space configs, `memory_access`, `device_rom_interface`, MMU logical spaces, wait states and contention, taps and bus snooping
 - [screens](topics/screens.md) — `SCREEN`/`.set_lcd()`/`VECTOR`/`SCREEN_SVG` after the 2026 split, `set_raw` and update callbacks, vblank IRQs, beam-position events and partial updates, run-time timing and device defaults
 - [interrupts-devcb](topics/interrupts-devcb.md) — declaring and binding devcb, CPU input lines without `HOLD_LINE`, acknowledge-callback vectors, input mergers and latches
 - [object-finders](topics/object-finders.md) — finder members and arrays, finders in machine config and maps, outward-pointing finders and `lookup()`, self-resolving output finders, `device_resolve_objects()`
@@ -35,8 +35,8 @@ Each topic file opens with a TL;DR; read past it only for the rule you are apply
 
 ## Before a PR
 
-Run `/mame-review` in a fresh session. The PR description names the AI model and version used (MAME's contributing guidelines, § Use of AI; mame-review S-1).
+Run `/mame-review` in a fresh session. The PR description names the AI model and version used (MAME's contributing guidelines, § Use of AI; mame-review S-1). Since `1bac0004296` (2026-12-07) those guidelines also require the description and every reply to review feedback to be the contributor's own words, in English, not LLM-generated: **don't draft them**. Instead, give the user the facts to write from: what changed, why, the side effects, and what was tested.
 
 ## Freshness
 
-Verified through master `d87b05623fb` (2026-11-06) and mame-review `9a097a9` (2026-10-31, v1.1.2). Where code on your branch is newer, the `src/emu` headers win.
+Verified through master `ad5ea3d3b31` (2026-12-19) and mame-review `68ceab7` (2026-12-09, v1.3). Where code on your branch is newer, the `src/emu` headers win.

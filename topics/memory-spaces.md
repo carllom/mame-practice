@@ -27,10 +27,12 @@ void l6009_device::device_start() { space(AS_RAM).specific(m_ram); space(AS_ROM)
 
 From `src/devices/sound/l6009.cpp`. `specific()`/`cache()` check the parameters against the space config at start. The host attaches a map with `set_addrmap(AS_…, &host::map)`; `has_configured_map()` tests an optional space; `remove_addrmap(AS_…)` drops one inherited from a base configuration. A CPU behind an MMU also overrides `memory_logical_space_config()` and resolves addresses in `memory_translate(spacenum, intention, address, target_space)`, so the debugger works in logical addresses (first user: `m68000_device`).
 
-**Legacy forms**: each host listing a device's registers one by one; `DEVICE_ADDRESS_MAP_START`; `memory_space_config(address_spacenum spacenum)` returning one config per call (before 2017); `space(AS_PROGRAM).read_word(…)` in a hot path (D-6); pointer-returning `space.cache<0, 0, ENDIANNESS_LITTLE>()` before `22513fb6fe2`; `set_addrmap(AS_IO, address_map_constructor())` to drop a map.
+A chip whose external memory can be ROM or RAM exposes it as a space, so the host can map either. When the host configured no map, the device installs its own region in start: `if (!has_configured_map(0) && m_rom.found()) space(0).install_rom(0, m_rom.bytes() - 1, m_rom.target());` (`sound/zsg2.cpp`). An index/data register file can be a small space too, so variants override entries in a map instead of a `switch` (`sound/ad1848.cpp`). For values that may be misaligned use `read_dword_unaligned()` and friends, not a run of byte reads (D-8).
+
+**Legacy forms**: each host listing a device's registers one by one; `DEVICE_ADDRESS_MAP_START`; `memory_space_config(address_spacenum spacenum)` returning one config per call (before 2017); `space(AS_PROGRAM).read_word(…)` in a hot path (D-6); pointer-returning `space.cache<0, 0, ENDIANNESS_LITTLE>()` before `22513fb6fe2`; `set_addrmap(AS_IO, address_map_constructor())` to drop a map; an "external read" devcb standing in for sample memory (removed from `zsg2`).
 **Since**: `space_config_vector` `536b2153d99` (2017-07-10); `memory_access` `22513fb6fe2` (2020-05-25); logical spaces `63a40168225` (committed 2026-01-07, O. Galibert); `remove_addrmap` `db1e21d2dcf` (2026-04-29, hap)
-**Evidence**: [T1] `src/emu/dimemory.h` — `space_config_vector`, `has_configured_map`, `remove_addrmap`, `memory_logical_space_config`; [T1] `src/emu/emumem.h` — `struct memory_access`, `check_parameters`; [T2] `device_memory_interface.rst`; `memory.rst` §4.3.9; [T2] mame-review D-6, D-2; [T5] 17 new files use `memory_access`
-**Key symbols**: `memory_space_config`, `space_config_vector`, `address_space_config`, `set_addrmap`, `remove_addrmap`, `memory_access`, `memory_logical_space_config`, `memory_translate`, `specific`, `cache`
+**Evidence**: [T1] `src/emu/dimemory.h` — `space_config_vector`, `has_configured_map`, `remove_addrmap`, `memory_logical_space_config`; [T1] `src/emu/emumem.h` — `struct memory_access`, `check_parameters`; [T2] `device_memory_interface.rst`; `memory.rst` §4.3.9; [T2] mame-review D-6, D-2; [T3] `ee67114f48f` (2026-12-11, R. Belmont: "Sample memory is now a device address space, following current MAME patterns"); [T5] `318a3912871` (`ad1848`); 17 new files use `memory_access`
+**Key symbols**: `memory_space_config`, `space_config_vector`, `address_space_config`, `set_addrmap`, `remove_addrmap`, `memory_access`, `memory_logical_space_config`, `memory_translate`, `specific`, `cache`, `read_dword_unaligned`
 
 ### ROM-reading devices: `device_rom_interface`
 
@@ -87,17 +89,23 @@ memory_passthrough_handler m_tap;                 // member, so it can be remove
 void mysys_state::machine_start()
 {
 	m_tap = m_maincpu->space(AS_PROGRAM).install_read_tap(0x0000, 0xffff, "opcode_tap",
-			[this] (offs_t offset, u8 &data, u8 mem_mask) {   // u8 for an 8-bit space if (!machine().side_effects_disabled()) m_last = data; },
+			[this] (offs_t offset, u8 &data, u8 mem_mask)   // u8 for an 8-bit space
+			{
+				if (!machine().side_effects_disabled())
+					m_last = data;
+			},
 			&m_tap);
 }
 ```
 
 A tap observes (and may modify `data`) without replacing the handler. `m_tap.remove()` drops it. Installing a handler over the range later loses the tap, so reinstall from an address-space change notifier where that happens. Install taps in `machine_start` (C-3; [T4] #16352 flagged an `install_read_tap` placed elsewhere in `mitchell.cpp`).
 
-**Legacy forms**: replacing a handler with a wrapper that calls the original.
-**Since**: documented in `793de967753` (2024-05-14); the API is older
-**Evidence**: [T1] `src/emu/emumem.h` — `install_read_tap`, `install_write_tap`, `install_readwrite_tap`, `memory_passthrough_handler::remove`; [T2] `memory.rst` §5.11; [T5] 114 files install taps (`acorn/aa310.cpp`, `acorn/accomm.cpp`)
-**Key symbols**: `install_read_tap`, `install_write_tap`, `install_readwrite_tap`, `memory_passthrough_handler`
+Several taps can share one `memory_passthrough_handler`: assign the first, pass `&m_tap` to the rest, and one `remove()` drops them all. A protection window that software moves over ROM or RAM is a pair of taps, so whatever is mapped underneath stays readable (`igs/igs011_video.cpp`). On a multiprocessor board, the bus device taps each CPU's RAM writes and calls `signal_external_write(physical_address, length)` on the others, so recompiled code and load-reserved/store-conditional reservations stay coherent; a bus master calls it too. The default does nothing, and PowerPC is the only core that implements it.
+
+**Legacy forms**: replacing a handler with a wrapper that calls the original; installing protection handlers over ROM and restoring the old mapping through a callback.
+**Since**: documented in `793de967753` (2024-05-14); the API is older; `signal_external_write` `80cfa430dd2` (2026-11-11, R. Belmont, O. Galibert)
+**Evidence**: [T1] `src/emu/emumem.h` — `install_read_tap`, `install_write_tap`, `install_readwrite_tap`, `memory_passthrough_handler::remove`; [T1] `src/emu/diexec.h` — `signal_external_write`; [T2] `memory.rst` §5.11; [T3] `80cfa430dd2` (`machine/mpc10x.cpp` `install_snoop_tap`); [T5] `b9bd0740b52` (2026-11-26, IGS011 window moved from handlers to taps); 114 files install taps (`acorn/aa310.cpp`, `acorn/accomm.cpp`)
+**Key symbols**: `install_read_tap`, `install_write_tap`, `install_readwrite_tap`, `memory_passthrough_handler`, `signal_external_write`
 
 ## Superseded
 
@@ -105,5 +113,5 @@ A tap observes (and may modify `data`) without replacing the handler. `m_tap.rem
 
 ## Examples
 
-- `src/mame/apple/mac128.cpp` @ `0de3f3e47eb` — VPA contention on the VIA range in all three map variants.
+- `src/mame/apple/mac128.cpp` @ `b4d7ff30e2d` — VPA contention on the VIA range in all three map variants.
 - `src/devices/bus/abcbus/lux10828.cpp` @ `9aff0d60199` — `fdc_wait()` asserts `Z80_INPUT_LINE_WAIT` and calls `retry_access()` until the FDC raises INTRQ or DRQ.

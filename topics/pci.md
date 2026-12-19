@@ -43,14 +43,14 @@ void acme_nic_device::config_map(address_map &map)
 ```
 
 - **Configuration space**: override `config_map` entries only for registers the chip implements, and call the base first.
-- **Bus mastering**: go through `get_pci_busmaster_space()`. To install anything beyond the BARs (VGA legacy ranges, the I/O space for a DMA engine), override `map_extra(...)`.
+- **Bus mastering**: go through `get_pci_busmaster_space()`. To install anything beyond the BARs (VGA legacy ranges, the I/O space for a DMA engine), override `map_extra(...)`. The default `map_device` installs the BARs, then calls `map_extra`, then maps the expansion ROM; a bridge or host, whose `map_device` skips its own BARs, installs them with `map_bars(...)` from `map_extra` (`machine/mv6436x.cpp`).
 - **On-board functions**: derive from `pci_device`. A `pci_card_device` placed directly at `"pci:DD.F"` takes its IRQ from `set_irq_map(n)` (`be/bebox.cpp`).
-- **Host bridges**: derive from `pci_host_device`, call `set_spaces(memory, io)` in start and set the `memory_window_*`/`io_window_*` members (`machine/k033906.cpp`, converted in `ce12c0474a7`).
+- **Host bridges**: derive from `pci_host_device`, call `set_spaces(memory, io)` in start and set the `memory_window_*`/`io_window_*` members (`machine/k033906.cpp`, converted in `ce12c0474a7`). They report a type 0 header without an override.
 
-**Legacy forms**: `PCI_BUS_LEGACY(config, "pcibus", 0, 0)` with `set_device(n, FUNC(x::pci_r), FUNC(x::pci_w))` and per-driver `pci_r(int function, int reg, u32 mem_mask)` configuration decoders; the `bus/lpci` northbridge and southbridge devices (legacy `i82371sb`, `i82439tx`). All were removed in `cabb909b380`.
-**Since**: current PCI `f975ef079a1` (2014-11-03, Olivier Galibert); legacy PCI removed `cabb909b380` (2026-11-03, Miodrag Milanović)
+**Legacy forms**: `PCI_BUS_LEGACY(config, "pcibus", 0, 0)` with `set_device(n, FUNC(x::pci_r), FUNC(x::pci_w))` and per-driver `pci_r(int function, int reg, u32 mem_mask)` configuration decoders; the `bus/lpci` northbridge and southbridge devices (legacy `i82371sb`, `i82439tx`). All were removed in `cabb909b380`. A `config_map` entry that merges `mem_mask` into `address_base_w` by hand: it takes `mem_mask` itself since `ca2f4d16d17`. A `header_type_r` override returning 0 in a host bridge, dropped in `fc81fbe1caa`.
+**Since**: current PCI `f975ef079a1` (2014-11-03, Olivier Galibert); legacy PCI removed `cabb909b380` (2026-11-03, Miodrag Milanović); `map_bars` `ca2f4d16d17` (2026-11-15, Dirk Best); host header type `fc81fbe1caa` (2026-11-07, Miodrag Milanović)
 **Evidence**: [T1] `src/devices/machine/pci.h` — `set_ids`, protected `add_map`, `M_IO`/`M_MEM`/`M_PREF`, `remap_cb`, `map_extra`; [T1] `src/devices/bus/pci/pci_slot.h` — `pci_card_device::irq_pin_w`, `set_irq_map`; [T3] `6df80b69e1e` (`bus/pci/ncr53c810.cpp`); [T5] 13 PCI device classes in files added in the last year
-**Key symbols**: `pci_device`, `pci_card_device`, `pci_host_device`, `set_ids`, `add_map`, `config_map`, `remap_cb`, `map_extra`, `irq_pin_w`, `set_irq_map`, `intr_pin`, `set_spaces`, `get_pci_busmaster_space`
+**Key symbols**: `pci_device`, `pci_card_device`, `pci_host_device`, `set_ids`, `add_map`, `config_map`, `remap_cb`, `map_extra`, `map_bars`, `irq_pin_w`, `set_irq_map`, `intr_pin`, `set_spaces`, `get_pci_busmaster_space`
 
 ### A PCI system
 
@@ -77,5 +77,5 @@ The root finds its devices by tag: children tagged `:DD.F` are functions, and ea
 
 ## Examples
 
-- `src/devices/bus/pci/ncr53c810.cpp` @ `6df80b69e1e`: R. Belmont's `pci_card_device` with two BARs over one register map, `config_map` overrides that call the base, bus-master reads through `get_pci_busmaster_space()`, and a `lookup()` accessor so `be/bebox.cpp` can attach its SCRIPTS core to an `NSCSI_BUS` (scsi topic).
-- `src/mame/pc/pcipc.cpp` @ `c1f3cdd1570`: an Intel 430HX PC. The host and southbridge functions sit at `"pci:00.0"`/`"pci:07.x"`, there are four `PCI_SLOT`s with rotated interrupt pins, and ISA slots hang off `"pci:07.0:isabus"`. The southbridge's PIC supplies the CPU's IRQ vector (`set_irq_acknowledge_callback("pci:07.0:pic8259_master", …)`).
+- `src/devices/bus/pci/ncr53c810.cpp` @ `ca2f4d16d17`: R. Belmont's `pci_card_device` with two BARs over one register map, `config_map` overrides that call the base, bus-master reads through `get_pci_busmaster_space()`, and a `lookup()` accessor so `be/bebox.cpp` can attach its SCRIPTS core to an `NSCSI_BUS` (scsi topic).
+- `src/mame/pc/pcipc.cpp` @ `e1ff15862c4`: an Intel 430HX PC. The host and southbridge functions sit at `"pci:00.0"`/`"pci:07.x"`, there are four `PCI_SLOT`s with rotated interrupt pins, and ISA slots hang off `"pci:07.0:isabus"`. The southbridge's PIC supplies the CPU's IRQ vector (`set_irq_acknowledge_callback("pci:07.0:pic8259_master", …)`).
