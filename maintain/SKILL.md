@@ -27,12 +27,17 @@ Topic format, the relationship to mame-review, and authority tiers: [FORMAT.md](
    - a topic citing that ID still agrees with it, or is updated; a rule that now covers what a topic rule restates turns that topic rule into a citation
    - a new rule that bears on a topic is cited there
    - log one line in `scan-log.md`: `mame-review <rule ID> <changed|added|removed> <topics touched or ->`
+
+   If anything under `mame-review/` changed, re-save the user's mame-review plugin, which is a repackaged copy that doesn't follow the repo:
+   - in a temporary folder `mame-review/`, put the clone's `mame-review/*.md`, unmodified, in `skills/mame-review/`, and the installed plugin's `.claude-plugin/plugin.json` (under `~/.claude/plugins/synced/*/mame-review/`) with `version` set to the one in mame-review's `README.md`. If the installed copy has edits that aren't in the clone's history, stop and ask
+   - run `claude plugin validate <folder>`, then save it with the `SavePlugin` tool, which asks the user to confirm. Without that tool, give the user the folder to upload on claude.ai
+   - no plugin installed there → skip, and say so in the report
 7. **Drift checks** (once per scan, after the last batch):
    - grep each topic's **Key symbols** in the MAME tree; a symbol that no longer exists → fix the rule or flag it.
    - every mame-review ID cited in `../topics/` still exists in the clone.
    - for each pinned example, `git diff --stat <pin>..master -- <file>`; substantial change → re-read and re-pin or replace.
 8. **State.** After each batch, set `state.md` to the batch's last hash and today's date. After step 6, set mame-review's last seen commit. Update the Freshness line in `../SKILL.md` to match.
-9. **Report** to the user: counts per verdict, mame-review rules changed and topics touched, each topic edit in one line, inbox additions, drift flags, and the candidates left for the next batch.
+9. **Report** to the user: counts per verdict, mame-review rules changed and topics touched, whether the plugin was re-saved and at which version (it loads in new sessions, after the next sync), each topic edit in one line, inbox additions, drift flags, and the candidates left for the next batch.
 
 ## Not yet enabled
 

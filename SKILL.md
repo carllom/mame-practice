@@ -5,7 +5,7 @@ description: Current MAME coding practice — the modern API and idiom for each 
 
 # MAME current practice
 
-The writing companion to the **mame-review** skill. mame-review holds the rules a review applies, by ID (`C-2`, `D-6`, `L-1`) in `~/.claude/skills/mame-review/` (`RULES.md`, `STYLE.md`, `SYSTEMS.md`); the topics here add working snippets, the legacy forms found in old code, since-when history, and APIs mame-review doesn't cover. When a topic cites a rule ID you need the detail of, read that rule.
+The writing companion to the **mame-review** skill. mame-review holds the rules a review applies, by ID (`C-2`, `D-6`, `L-1`) in `RULES.md`, `STYLE.md`, `SYSTEMS.md`, `DATAFILES.md` and `SUBMISSION.md` beside its own `SKILL.md`; the topics here add working snippets, the legacy forms found in old code, since-when history, and APIs mame-review doesn't cover. When a topic cites a rule ID you need the detail of, read that rule: find the skill by name (`mame-review:mame-review` when installed as a plugin, `mame-review` when copied into a skills directory) and search its files for `### <ID>`. If a cited ID isn't there, the installed copy is older than the version under **Freshness**; tell the user.
 
 Each topic file opens with a TL;DR; read past it only for the rule you are applying.
 
@@ -35,7 +35,7 @@ Each topic file opens with a TL;DR; read past it only for the rule you are apply
 
 ## Before a PR
 
-Run `/mame-review` in a fresh session. The PR description names the AI model and version used (MAME's contributing guidelines, § Use of AI; mame-review S-1). Since `1bac0004296` (2026-12-07) those guidelines also require the description and every reply to review feedback to be the contributor's own words, in English, not LLM-generated: **don't draft them**. Instead, give the user the facts to write from: what changed, why, the side effects, and what was tested.
+Run `/mame-review` (`/mame-review:mame-review` as a plugin) in a fresh session. The PR description names the AI model and version used (MAME's contributing guidelines, § Use of AI; mame-review S-1). Since `1bac0004296` (2026-12-07) those guidelines also require the description and every reply to review feedback to be the contributor's own words, in English, not LLM-generated: **don't draft them**. Instead, give the user the facts to write from: what changed, why, the side effects, and what was tested.
 
 ## Freshness
 
